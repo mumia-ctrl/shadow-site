@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shadow — меню и заказ</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+        --primary: #d32f2f;
+        --primary-dark: #b71c1c;
+        --secondary: #2c3e50;
+        --accent: #f9d423;
+        --bg: #f4f4f4;
+        --card: #fff;
+        --text: #2c2c2c;
+        --text-light: #666;
+        --border: #eee;
+    }
+    body.dark {
+        --bg: #1a1a1a;
+        --card: #2d2d2d;
+        --text: #eee;
+        --text-light: #aaa;
+        --border: #444;
+    }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    .role-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: linear-gradient(135deg, #ff4e50 0%, #f9d423 100%); padding: 20px; }
+    .role-screen h1 { color: #fff; font-size: 2.5em; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+    .role-screen p { color: #fff; margin-bottom: 40px; font-size: 1.1em; }
+    .role-cards { display: flex; gap: 30px; flex-wrap: wrap; justify-content: center; }
+    .role-card { background: #fff; width: 280px; padding: 40px 30px; border-radius: 20px; text-align: center; cursor: pointer; transition: all 0.3s; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+    .role-card:hover { transform: translateY(-10px); box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+    .role-card .icon { font-size: 4em; margin-bottom: 15px; }
+    .role-card h2 { color: var(--primary); margin-bottom: 10px; }
+    .role-card p { color: #666; font-size: 0.95em; margin-bottom: 0; }
+
+    .app { display: none; }
+    .app.active { display: block; }
+    .topbar { background: var(--primary); color: #fff; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100; flex-wrap: wrap; gap: 10px; }
+    .topbar h1 { font-size: 1.3em; }
+    .topbar-btn { background: rgba(255,255,255,0.2); color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.9em; transition: background 0.2s; margin-left: 5px; }
+    .topbar-btn:hover { background: rgba(255,255,255,0.3); }
+
+    .admin-layout { display: flex; min-height: calc(100vh - 60px); }
+    .sidebar { width: 240px; background: var(--secondary); color: #fff; padding: 20px 0; }
+    .sidebar-item { padding: 15px 25px; cursor: pointer; transition: background 0.2s; display: flex; align-items: center; gap: 10px; border-left: 4px solid transparent; }
+    .sidebar-item:hover { background: #34495e; }
+    .sidebar-item.active { background: #34495e; border-left-color: var(--accent); }
+    .sidebar-item .badge { background: #e74c3c; color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 0.75em; margin-left: auto; }
+    .admin-content { flex: 1; padding: 30px; overflow-y: auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .page h2 { color: var(--secondary); margin-bottom: 20px; border-bottom: 3px solid var(--accent); padding-bottom: 10px; }
+    body.dark .page h2 { color: var(--accent); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+    .stat-card { background: var(--card); padding: 25px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); border-left: 5px solid var(--primary); }
+    .stat-card .value { font-size: 2em; font-weight: bold; color: var(--primary); }
+    .stat-card .label { color: var(--text-light); font-size: 0.9em; margin-top: 5px; }
+    .stat-card.green { border-left-color: #4caf50; }
+    .stat-card.green .value { color: #4caf50; }
+    .stat-card.blue { border-left-color: #2196f3; }
+    .stat-card.blue .value { color: #2196f3; }
+    .stat-card.orange { border-left-color: #ff9800; }
+    .stat-card.orange .value { color: #ff9800; }
+
+    .dishes-table { width: 100%; background: var(--card); border-radius: 12px; overflow-x: auto; display: block; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+    .dishes-table table { width: 100%; border-collapse: collapse; }
+    .dishes-table th { background: var(--secondary); color: #fff; padding: 12px; text-align: left; font-size: 0.9em; white-space: nowrap; }
+    .dishes-table td { padding: 12px; border-bottom: 1px solid var(--border); }
+    .dishes-table tr:hover { background: rgba(0,0,0,0.03); }
+    .dish-thumb { width: 60px; height: 60px; border-radius: 8px; object-fit: cover; }
+    .dish-thumb-emoji { width: 60px; height: 60px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 2em; }
+
+    .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9em; transition: all 0.2s; margin: 2px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: #4caf50; color: #fff; }
+    .btn-success:hover { background: #388e3c; }
+    .btn-warning { background: #ff9800; color: #fff; }
+    .btn-warning:hover { background: #f57c00; }
+    .btn-danger { background: #e74c3c; color: #fff; }
+    .btn-danger:hover { background: #c62828; }
+    .btn-secondary { background: #95a5a6; color: #fff; }
+    .btn-secondary:hover { background: #7f8c8d; }
+    .btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+
+    .orders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+    .order-card { background: var(--card); border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); border-top: 5px solid #95a5a6; }
+    .order-card.status-new { border-top-color: #e74c3c; }
+    .order-card.status-cooking { border-top-color: #ff9800; }
+    .order-card.status-ready { border-top-color: #4caf50; }
+    .order-card.status-done { border-top-color: #2196f3; }
+    .order-card.status-cancelled { border-top-color: #9e9e9e; }
+    .order-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .order-id { font-weight: bold; color: var(--secondary); }
+    body.dark .order-id { color: var(--accent); }
+    .status-badge { padding: 4px 10px; border-radius: 12px; font-size: 0.8em; color: #fff; font-weight: bold; }
+    .status-new { background: #e74c3c; }
+    .status-cooking { background: #ff9800; }
+    .status-ready { background: #4caf50; }
+    .status-done { background: #2196f3; }
+    .status-cancelled { background: #9e9e9e; }
+    .order-items { background: rgba(0,0,0,0.03); padding: 10px; border-radius: 8px; margin: 10px 0; font-size: 0.9em; }
+    .order-total { font-weight: bold; font-size: 1.2em; color: var(--primary); text-align: right; margin: 10px 0; }
+    .order-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+
+    .form-group { margin-bottom: 15px; }
+    .form-group label { display: block; margin-bottom: 5px; font-weight: 600; color: var(--text); }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; border: 2px solid var(--border); border-radius: 6px; font-size: 1em; background: var(--card); color: var(--text); }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--primary); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; padding: 20px; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: var(--card); border-radius: 12px; padding: 30px; max-width: 600px; width: 100%; max-height: 90vh; overflow-y: auto; position: relative; color: var(--text); }
+    .modal h3 { color: var(--primary); margin-bottom: 20px; }
+
+    .success-animation { text-align: center; padding: 20px; }
+    .checkmark-circle { width: 80px; height: 80px; border-radius: 50%; background: #4caf50; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; animation: scaleIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    .checkmark { color: #fff; font-size: 40px; }
+    @keyframes scaleIn { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .badge-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.7em; font-weight: bold; color: #fff; margin-right: 3px; }
+    .tag-new { background: #9c27b0; }
+    .tag-hit { background: #ff9800; }
+    .tag-sale { background: #e91e63; }
+
+    .season-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.75em; font-weight: bold; color: #fff; margin-right: 4px; }
+    .season-winter { background: #1976d2; }
+    .season-spring { background: #66bb6a; }
+    .season-summer { background: #ffa726; }
+    .season-autumn { background: #8d6e63; }
+    .season-all { background: #78909c; }
+
+    .client-layout { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .client-hero { background: linear-gradient(135deg, var(--primary), #ff9800); color: #fff; padding: 40px; border-radius: 15px; margin-bottom: 25px; text-align: center; }
+    .client-hero h2 { font-size: 2em; margin-bottom: 10px; }
+    .client-hero .season-info { background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 20px; display: inline-block; margin-top: 10px; font-size: 0.95em; }
+    .search-bar { background: var(--card); padding: 15px; border-radius: 10px; margin-bottom: 20px; display: flex; gap: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+    .search-bar input { flex: 1; padding: 10px; border: 2px solid var(--border); border-radius: 6px; font-size: 1em; background: var(--card); color: var(--text); }
+
+    .filter-section { margin-bottom: 20px; }
+    .filter-label { font-weight: bold; color: var(--text-light); margin-bottom: 8px; font-size: 0.9em; text-transform: uppercase; letter-spacing: 1px; }
+    .categories { display: flex; gap: 10px; flex-wrap: wrap; }
+    .category-btn { background: var(--card); border: 2px solid var(--border); padding: 10px 20px; border-radius: 20px; cursor: pointer; transition: all 0.2s; font-size: 0.95em; color: var(--text); }
+    .category-btn:hover { border-color: var(--primary); }
+    .category-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .season-btn { background: var(--card); border: 2px solid var(--border); padding: 10px 18px; border-radius: 20px; cursor: pointer; transition: all 0.2s; font-size: 0.95em; color: var(--text); position: relative; }
+    .season-btn:hover { border-color: var(--primary); }
+    .season-btn.active { color: #fff; border-color: transparent; }
+    .season-btn.active.winter { background: #1976d2; }
+    .season-btn.active.spring { background: #66bb6a; }
+    .season-btn.active.summer { background: #ffa726; }
+    .season-btn.active.autumn { background: #8d6e63; }
+    .season-btn.active.all { background: #78909c; }
+    .season-btn.current::after { content: '●'; position: absolute; top: -5px; right: -5px; color: #4caf50; font-size: 1.2em; }
+
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; margin-bottom: 30px; }
+    .menu-card { background: var(--card); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.08); transition: transform 0.2s; position: relative; }
+    .menu-card:hover { transform: translateY(-5px); box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
+
+    /* КАРТИНКА БЛЮДА — ИСПРАВЛЕНО */
+    .menu-card-img {
+        height: 180px;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .menu-card-img .dish-image {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        position: absolute;
+        top: 0; left: 0;
+    }
+    .menu-card-img .dish-emoji-bg {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 6em;
+        position: absolute;
+        top: 0; left: 0;
+    }
+    .menu-card-badges { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; flex-wrap: wrap; max-width: 70%; z-index: 2; }
+    .menu-card-season { position: absolute; top: 10px; right: 50px; z-index: 2; }
+    .fav-btn { position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.95); border: none; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 1.2em; transition: all 0.2s; z-index: 2; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+    .fav-btn:hover { transform: scale(1.1); }
+    .fav-btn.active { background: #e91e63; color: #fff; }
+    .menu-card-body { padding: 15px; }
+    .menu-card-body h3 { color: var(--text); margin-bottom: 5px; font-size: 1.1em; }
+    .menu-card-body .desc { color: var(--text-light); font-size: 0.85em; margin-bottom: 5px; min-height: 35px; }
+    .menu-card-body .meta { color: var(--text-light); font-size: 0.8em; margin-bottom: 5px; font-style: italic; }
+    .menu-card-body .ingredients { color: var(--text-light); font-size: 0.75em; margin-bottom: 8px; padding: 5px; background: rgba(0,0,0,0.03); border-radius: 4px; }
+    .menu-card-rating { color: #ff9800; font-size: 0.9em; margin-bottom: 8px; }
+    .menu-card-footer { display: flex; justify-content: space-between; align-items: center; }
+    .menu-card-price { font-size: 1.3em; font-weight: bold; color: var(--primary); }
+    .menu-card-price .old-price { text-decoration: line-through; color: #999; font-size: 0.7em; margin-right: 5px; font-weight: normal; }
+
+    .cart-btn { position: fixed; bottom: 20px; right: 20px; background: var(--primary); color: #fff; border: none; width: 70px; height: 70px; border-radius: 50%; font-size: 1.8em; cursor: pointer; box-shadow: 0 5px 20px rgba(211,47,47,0.4); z-index: 50; transition: transform 0.2s; }
+    .cart-btn:hover { transform: scale(1.1); }
+    .cart-count { position: absolute; top: -5px; right: -5px; background: var(--accent); color: var(--primary); width: 25px; height: 25px; border-radius: 50%; font-size: 0.8em; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+    .cart-panel { position: fixed; top: 0; right: -400px; width: 400px; height: 100vh; background: var(--card); box-shadow: -5px 0 20px rgba(0,0,0,0.15); transition: right 0.3s; z-index: 200; display: flex; flex-direction: column; }
+    .cart-panel.open { right: 0; }
+    .cart-header { background: var(--primary); color: #fff; padding: 20px; display: flex; justify-content: space-between; align-items: center; }
+    .cart-header h3 { font-size: 1.3em; }
+    .cart-close { background: none; border: none; color: #fff; font-size: 1.5em; cursor: pointer; }
+    .cart-items { flex: 1; overflow-y: auto; padding: 15px; }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .cart-item-info { flex: 1; }
+    .cart-item-name { font-weight: bold; color: var(--text); }
+    .cart-item-price { color: var(--primary); font-size: 0.9em; }
+    .qty-controls { display: flex; align-items: center; gap: 8px; }
+    .qty-btn { width: 28px; height: 28px; border: none; background: #f0f0f0; border-radius: 50%; cursor: pointer; font-weight: bold; }
+    body.dark .qty-btn { background: #444; color: #fff; }
+    .qty-btn:hover { background: var(--primary); color: #fff; }
+    .cart-footer { padding: 20px; border-top: 2px solid var(--border); background: var(--card); }
+    .cart-total { display: flex; justify-content: space-between; font-size: 1.3em; font-weight: bold; margin-bottom: 15px; color: var(--text); }
+    .cart-total .sum { color: var(--primary); }
+    .empty-cart { text-align: center; color: var(--text-light); padding: 40px 20px; }
+    .empty-cart .icon { font-size: 3em; margin-bottom: 10px; }
+
+    .my-orders { background: var(--card); padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+
+    .notification { position: fixed; top: 80px; right: 20px; background: #4caf50; color: #fff; padding: 15px 25px; border-radius: 8px; box-shadow: 0 5px 20px rgba(0,0,0,0.2); z-index: 500; transform: translateX(500px); transition: transform 0.3s; }
+    .notification.show { transform: translateX(0); }
+    .notification.error { background: #e74c3c; }
+
+    .tag-checkboxes { display: flex; gap: 10px; flex-wrap: wrap; }
+    .tag-checkbox { display: flex; align-items: center; gap: 5px; padding: 6px 12px; border: 2px solid var(--border); border-radius: 20px; cursor: pointer; transition: all 0.2s; }
+    .tag-checkbox:hover { border-color: var(--primary); }
+    .tag-checkbox.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .promo-input { display: flex; gap: 10px; margin-bottom: 15px; }
+    .promo-input input { flex: 1; }
+    .promo-applied { background: #e8f5e9; color: #2e7d32; padding: 10px; border-radius: 6px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+    body.dark .promo-applied { background: #1b5e20; color: #a5d6a7; }
+
+    .stars { color: #ff9800; font-size: 1.2em; cursor: pointer; user-select: none; }
+
+    .season-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .season-stat-card { padding: 20px; border-radius: 12px; color: #fff; text-align: center; }
+    .season-stat-card.winter { background: linear-gradient(135deg, #1976d2, #42a5f5); }
+    .season-stat-card.spring { background: linear-gradient(135deg, #43a047, #66bb6a); }
+    .season-stat-card.summer { background: linear-gradient(135deg, #fb8c00, #ffa726); }
+    .season-stat-card.autumn { background: linear-gradient(135deg, #6d4c41, #8d6e63); }
+    .season-stat-card .value { font-size: 2em; font-weight: bold; }
+    .season-stat-card .label { font-size: 0.9em; opacity: 0.9; }
+
+    .image-preview { width: 100%; height: 150px; border-radius: 8px; margin-top: 10px; object-fit: cover; display: none; border: 2px solid var(--border); }
+    .image-preview.show { display: block; }
+
+    @media (max-width: 768px) {
+        .admin-layout { flex-direction: column; }
+        .sidebar { width: 100%; display: flex; overflow-x: auto; padding: 10px; }
+        .sidebar-item { padding: 10px 15px; white-space: nowrap; border-left: none; border-bottom: 4px solid transparent; }
+        .sidebar-item.active { border-left: none; border-bottom-color: var(--accent); }
+        .cart-panel { width: 100%; right: -100%; }
+        .role-screen h1 { font-size: 1.8em; }
+        .form-row { grid-template-columns: 1fr; }
+    }
+</style>
+<style>
+    /* Полированный режим презентации: единая система цветов для меню и панели. */
+    :root {
+        --primary: #bd452c;
+        --primary-dark: #96351f;
+        --secondary: #292521;
+        --accent: #e8b866;
+        --bg: #f7f4ef;
+        --card: #fffdfa;
+        --text: #292521;
+        --text-light: #77716a;
+        --border: #e9e3da;
+    }
+    body { font-family: Inter, "Segoe UI", Arial, sans-serif; letter-spacing: .005em; }
+    .role-screen {
+        position: relative; overflow: hidden; min-height: 100vh; padding: 64px 24px;
+        color: #fff; background: radial-gradient(ellipse at 82% 18%, rgba(232,184,102,.2), transparent 35%),
+        linear-gradient(135deg,#211f1c 0%,#33261f 52%,#542b20 100%);
+    }
+    .role-screen::before { content:""; position:absolute; width:430px; height:430px; right:-130px; bottom:-210px; border:1px solid rgba(255,255,255,.12); border-radius:50%; box-shadow:0 0 0 35px rgba(255,255,255,.025),0 0 0 75px rgba(255,255,255,.02); }
+    .landing-inner { width:min(1100px,100%); margin:auto; position:relative; z-index:1; }
+    .landing-brand { display:flex; align-items:center; gap:12px; color:#fff; font-size:15px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+    .landing-brand-mark { display:grid; place-items:center; width:42px; height:42px; color:#292521; background:#e8b866; border-radius:14px; font-size:23px; }
+    .landing-copy { max-width:690px; padding:clamp(64px,11vh,120px) 0 58px; }
+    .landing-eyebrow { color:#e8b866; font-size:12px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; }
+    .role-screen h1 { max-width:720px; margin:18px 0 16px; color:white; font-size:clamp(44px,7vw,76px); line-height:1.04; letter-spacing:-.055em; text-shadow:none; }
+    .role-screen .landing-description { max-width:540px; margin:0; color:rgba(255,255,255,.72); font-size:18px; line-height:1.7; }
+    .role-cards { align-items:stretch; justify-content:flex-start; gap:14px; }
+    .role-card { width:auto; min-width:225px; padding:17px 22px; border:1px solid rgba(255,255,255,.18); border-radius:14px; text-align:left; box-shadow:none; }
+    .role-card:hover { transform:translateY(-3px); box-shadow:0 14px 36px rgba(0,0,0,.2); }
+    .role-card.primary-choice { color:#292521; background:#e8b866; border-color:#e8b866; }
+    .role-card.primary-choice h2 { color:#292521; }
+    .role-card .icon { display:none; }
+    .role-card h2 { margin:0 0 5px; color:#fff; font-size:16px; }
+    .role-card p { color:inherit; opacity:.72; font-size:13px; }
+    .landing-note { max-width:670px; margin-top:26px; padding:13px 15px; color:rgba(255,255,255,.72); background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); border-radius:10px; font-size:12px; line-height:1.6; }
+    .landing-note strong { color:#fff; }
+    .topbar { background:var(--secondary); padding:15px max(22px,calc((100vw - 1200px)/2)); }
+    .client-hero { position:relative; overflow:hidden; background:linear-gradient(120deg,#302722,#74402e 72%,#a35335); padding:clamp(32px,6vw,64px); border-radius:18px; text-align:left; box-shadow:0 12px 36px rgba(55,37,26,.12); }
+    .client-hero::after { content:"🍔"; position:absolute; right:6%; top:50%; transform:translateY(-50%) rotate(-12deg); font-size:clamp(100px,18vw,210px); opacity:.16; }
+    .client-hero h2 { position:relative; z-index:1; max-width:640px; font-size:clamp(30px,5vw,52px); line-height:1.08; letter-spacing:-.04em; }
+    .client-hero p,.client-hero .season-info { position:relative; z-index:1; }
+    .client-hero p { max-width:540px; color:rgba(255,255,255,.8); line-height:1.6; }
+    .client-hero .season-info { background:rgba(255,255,255,.13); }
+    .menu-card,.stat-card,.order-card,.my-orders,.dishes-table,.search-bar { border:1px solid var(--border); box-shadow:0 5px 20px rgba(42,34,26,.045); }
+    .menu-card { border-radius:15px; }
+    .menu-card-img { height:205px; background:#efe8dd; }
+    .menu-card-body { padding:18px; }
+    .menu-card-body h3 { letter-spacing:-.02em; }
+    .btn { border-radius:9px; font-weight:650; }
+    .category-btn,.season-btn { border-radius:10px; }
+    .cart-btn { background:var(--primary); }
+    .sidebar { background:#292521; }
+    .stat-card { border-left-width:3px; border-radius:13px; }
+    .notification { border-radius:11px; }
+    @media(max-width:768px) {
+        .role-screen { padding:28px 20px 44px; }
+        .landing-copy { padding:72px 0 36px; }
+        .role-screen h1 { font-size:clamp(42px,12vw,62px); }
+        .role-screen .landing-description { font-size:16px; }
+        .role-cards { display:grid; grid-template-columns:1fr; }
+        .role-card { width:100%; }
+        .client-hero::after { right:-8%; opacity:.12; }
+        .client-hero { border-radius:14px; }
+    }
+    /* Новогоднее оформление: еловый, клюквенный и золотой акценты. */
+    :root {
+        --primary:#b52f3b;
+        --primary-dark:#92232e;
+        --secondary:#173b2d;
+        --accent:#d8aa54;
+        --bg:#f2f6f1;
+        --card:#fffefa;
+        --text:#20362c;
+        --text-light:#66776d;
+        --border:#dce7dc;
+    }
+    body {
+        background-color:var(--bg);
+        background-image:radial-gradient(ellipse at 12% 0%,rgba(216,170,84,.07),transparent 34%),radial-gradient(ellipse at 92% 18%,rgba(61,120,81,.045),transparent 32%);
+        background-attachment:fixed;
+    }
+    body.dark {
+        --primary:#d65058; --primary-dark:#b52f3b; --secondary:#10271e;
+        --accent:#e0bb70; --bg:#14221b; --card:#1d3026; --text:#f2f4ec;
+        --text-light:#b5c3b8; --border:#34483b;
+    }
+    .role-screen {
+        background:radial-gradient(ellipse at 82% 18%,rgba(216,170,84,.22),transparent 34%),
+        radial-gradient(ellipse at 8% 95%,rgba(181,47,59,.18),transparent 36%),
+        linear-gradient(135deg,#102a20 0%,#173b2d 54%,#244331 100%);
+    }
+    .role-screen::after {
+        content:""; position:absolute; inset:-24% 0 0; z-index:0; pointer-events:none; opacity:.5;
+        background-image:radial-gradient(circle,rgba(255,255,255,.9) 0 1px,transparent 1.8px),radial-gradient(circle,rgba(224,187,112,.9) 0 1.4px,transparent 2px),radial-gradient(circle,rgba(255,255,255,.72) 0 1px,transparent 1.8px);
+        background-size:137px 137px,211px 211px,89px 89px; background-position:0 0,45px 70px,22px 18px;
+        animation:snowfall 18s linear infinite;
+    }
+    @keyframes snowfall { to { background-position:0 420px,45px 610px,22px 360px; } }
+    .landing-inner::before {
+        content:""; position:absolute; top:-28px; left:2%; right:2%; height:43px; pointer-events:none; z-index:-1;
+        border-top:2px solid rgba(224,187,112,.72); border-radius:50%; transform:rotate(1deg);
+        background-image:radial-gradient(circle at 8% 45%,#d94c50 0 4px,transparent 6px),radial-gradient(circle at 23% 60%,#e0bb70 0 4px,transparent 6px),radial-gradient(circle at 39% 48%,#55a66c 0 4px,transparent 6px),radial-gradient(circle at 56% 65%,#d94c50 0 4px,transparent 6px),radial-gradient(circle at 73% 48%,#e0bb70 0 4px,transparent 6px),radial-gradient(circle at 90% 62%,#55a66c 0 4px,transparent 6px);
+        filter:drop-shadow(0 0 5px rgba(255,225,155,.35)); animation:garlandGlow 2.8s ease-in-out infinite alternate;
+    }
+    @keyframes garlandGlow { from { opacity:.72; filter:drop-shadow(0 0 2px rgba(255,225,155,.2)); } to { opacity:1; filter:drop-shadow(0 0 9px rgba(255,225,155,.55)); } }
+    .role-screen::before { border-color:rgba(216,170,84,.25); box-shadow:0 0 0 35px rgba(255,255,255,.025),0 0 0 75px rgba(216,170,84,.035); }
+    .landing-brand-mark { color:#173b2d; background:#e0bb70; box-shadow:0 5px 18px rgba(0,0,0,.2); }
+    .landing-eyebrow { color:#e0bb70; }
+    .role-card.primary-choice { color:#fff; background:#b52f3b; border-color:#c84a52; box-shadow:0 8px 22px rgba(10,25,18,.2); }
+    .role-card.primary-choice h2 { color:#fff; }
+    .role-card:not(.primary-choice) { color:#fff; background:rgba(16,39,30,.76); border-color:rgba(224,187,112,.45); }
+    .role-card:not(.primary-choice) h2 { color:#fff; }
+    .role-card:not(.primary-choice) p { color:#e2e8dd; opacity:1; }
+    .role-card.primary-choice p { color:#fff; opacity:.83; }
+    .landing-note { border-color:rgba(224,187,112,.24); background:rgba(16,39,30,.36); }
+    .topbar { position:sticky; background:linear-gradient(100deg,#123326,#1b4935); border-bottom:0; }
+    .topbar::after {
+        content:""; position:absolute; z-index:2; left:0; right:0; bottom:-5px; height:12px; pointer-events:none;
+        background:radial-gradient(circle at 7% 42%,#e2b75e 0 3px,transparent 4px),radial-gradient(circle at 20% 62%,#df555c 0 3px,transparent 4px),radial-gradient(circle at 34% 42%,#68a878 0 3px,transparent 4px),radial-gradient(circle at 48% 62%,#e2b75e 0 3px,transparent 4px),radial-gradient(circle at 62% 42%,#df555c 0 3px,transparent 4px),radial-gradient(circle at 76% 62%,#68a878 0 3px,transparent 4px),radial-gradient(circle at 90% 42%,#e2b75e 0 3px,transparent 4px);
+        animation:garlandGlow 2.8s ease-in-out infinite alternate;
+    }
+    .topbar-btn { background:rgba(255,255,255,.12); border:1px solid rgba(224,187,112,.24); }
+    .sidebar { background:linear-gradient(180deg,#173b2d,#10291f); }
+    .sidebar-item:hover,.sidebar-item.active { background:rgba(255,255,255,.09); }
+    .sidebar-item.active { border-left-color:#d8aa54; }
+    .sidebar-item.active { box-shadow:inset 0 0 0 1px rgba(216,170,84,.12); }
+    .page h2 { color:var(--secondary); border-bottom-color:var(--accent); }
+    .stat-card,.order-card,.my-orders,.dishes-table,.search-bar,.menu-card,.season-stat-card { border-radius:14px; }
+    body:not(.dark) .stat-card,body:not(.dark) .order-card,body:not(.dark) .my-orders,body:not(.dark) .dishes-table,body:not(.dark) .search-bar,body:not(.dark) .menu-card,body:not(.dark) .modal {
+        color:#20362c; background-color:#fffefa; border-color:#dce7dc;
+    }
+    body:not(.dark) .page h2,body:not(.dark) .page h3 { color:#173b2d; }
+    body:not(.dark) .page p,body:not(.dark) .page label,body:not(.dark) .page td { color:#40564a; }
+    body:not(.dark) .form-group input,body:not(.dark) .form-group select,body:not(.dark) .form-group textarea { color:#20362c; background:#fffefa; }
+    body:not(.dark) .search-bar input { color:#20362c; background:#fffefa; }
+    .stat-card { background:var(--card); }
+    .menu-card { border:1px solid var(--border); background:var(--card); box-shadow:0 7px 22px rgba(27,59,43,.08); }
+    .menu-card:hover { box-shadow:0 14px 30px rgba(27,59,43,.15); }
+    .menu-card-img { background:linear-gradient(145deg,#e5eee4,#f8edda); }
+    .menu-card-badges .tag-hit { background:#b52f3b; }
+    .category-btn.active,.btn-primary { background:var(--primary); border-color:var(--primary); }
+    .btn-primary:hover { background:var(--primary-dark); }
+    .btn-success { background:#27704c; }
+    .btn-success:hover { background:#1b593b; }
+    .btn-warning { background:#bd8733; }
+    .btn-secondary { background:#49695a; }
+    .btn-danger { background:#a92732; }
+    .btn-outline { color:var(--primary); border-color:var(--primary); }
+    .client-hero {
+        background:radial-gradient(circle at 86% 12%,rgba(224,187,112,.2),transparent 28%),linear-gradient(115deg,#173b2d 0%,#20543c 68%,#9f3039 150%);
+        border:1px solid rgba(216,170,84,.38);
+    }
+    .client-hero::after { content:"❄"; color:#f7f4e8; opacity:.18; transform:translateY(-50%) rotate(12deg); }
+    #clientApp .client-hero h2 { color:#fff; border:0; padding:0; margin-bottom:16px; }
+    #clientApp .client-hero p { color:rgba(255,255,255,.88); }
+    #currentSeasonBanner { background:linear-gradient(110deg,#28644a,#39805a)!important; border:1px solid rgba(216,170,84,.58); box-shadow:0 7px 20px rgba(23,59,45,.12); }
+    .season-stat-card.winter { background:linear-gradient(135deg,#28644a,#39805a); }
+    .season-stat-card.spring { background:linear-gradient(135deg,#27704c,#55a66c); }
+    .season-stat-card.summer { background:linear-gradient(135deg,#a87827,#d8aa54); }
+    .season-stat-card.autumn { background:linear-gradient(135deg,#8b3038,#bd4650); }
+    .client-hero .season-info { border:1px solid rgba(224,187,112,.34); }
+    .season-btn.active.winter { background:#2b7055; }
+    .season-btn.active.spring { background:#39764d; }
+    .season-btn.active.summer { background:#bd8733; }
+    .season-btn.active.autumn { background:#8d5943; }
+    .season-btn.active.all { background:#49695a; }
+    .cart-btn { background:#b52f3b; box-shadow:0 7px 22px rgba(142,31,43,.32); }
+    .cart-header { background:linear-gradient(100deg,#173b2d,#20543c); border-bottom:3px solid #d8aa54; }
+    .cart-panel { border-left:1px solid var(--border); }
+    .modal { border:1px solid var(--border); box-shadow:0 24px 70px rgba(16,39,30,.25); }
+    .modal h3 { color:var(--secondary); }
+    .form-group input:focus,.form-group select:focus,.form-group textarea:focus,.search-bar input:focus { border-color:#bd8733; box-shadow:0 0 0 3px rgba(216,170,84,.17); }
+    .status-new { background:#b52f3b; }
+    .status-cooking { background:#bd8733; }
+    .status-ready { background:#27704c; }
+    .notification { border:1px solid rgba(255,255,255,.2); }
+    body.dark .role-screen { color:#fff; }
+    @media(prefers-reduced-motion:reduce) {
+        .role-screen::after,.landing-inner::before,.topbar::after { animation:none; }
+    }
+    .dish-action-label { display:none; }
+    @media(max-width:600px) {
+        #dishesTableWrapper { display:block; width:100%; overflow:visible; background:transparent; border:0; box-shadow:none; }
+        #dishesTableWrapper table { display:block; width:100%; min-width:0; border-collapse:separate; }
+        #dishesTableWrapper thead { display:none; }
+        #dishesTableWrapper tbody { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+        #dishesTableWrapper tbody tr {
+            display:grid; grid-template-columns:58px minmax(0,1fr) max-content;
+            grid-template-areas:"photo name name" "photo category price" "actions actions actions";
+            gap:8px 11px; align-items:center; min-width:0; padding:12px;
+            color:var(--text); background:var(--card); border:1px solid var(--border);
+            border-radius:14px; box-shadow:0 5px 16px rgba(27,59,43,.08);
+        }
+        #dishesTableWrapper tbody tr:hover { background:var(--card); }
+        #dishesTableWrapper tbody td { display:block; min-width:0; padding:0; border:0; }
+        #dishesTableWrapper tbody td:nth-child(1) { grid-area:photo; }
+        #dishesTableWrapper tbody td:nth-child(2) { grid-area:name; }
+        #dishesTableWrapper tbody td:nth-child(3) { grid-area:category; color:var(--text-light); font-size:.82rem; }
+        #dishesTableWrapper tbody td:nth-child(3)::before { content:"Категория · "; color:var(--text-light); }
+        #dishesTableWrapper tbody td:nth-child(4),
+        #dishesTableWrapper tbody td:nth-child(5),
+        #dishesTableWrapper tbody td:nth-child(6),
+        #dishesTableWrapper tbody td:nth-child(8) { display:none; }
+        #dishesTableWrapper tbody td:nth-child(7) { grid-area:price; text-align:right; white-space:nowrap; }
+        #dishesTableWrapper tbody td:nth-child(9) {
+            grid-area:actions; display:flex; gap:8px; padding-top:9px;
+            border-top:1px solid var(--border);
+        }
+        #dishesTableWrapper .dish-thumb,
+        #dishesTableWrapper .dish-thumb-emoji { width:58px; height:58px; border-radius:11px; }
+        #dishesTableWrapper tbody td:nth-child(2) strong { display:block; overflow:hidden; color:var(--text); font-size:.96rem; text-overflow:ellipsis; white-space:nowrap; }
+        #dishesTableWrapper tbody td:nth-child(2) div { overflow:hidden; max-width:100%; text-overflow:ellipsis; white-space:nowrap; }
+        #dishesTableWrapper tbody td:nth-child(7) strong { font-size:1.04rem; }
+        #dishesTableWrapper .dish-action-label { display:inline; }
+        #dishesTableWrapper tbody td:nth-child(9) .btn { flex:1; min-width:0; margin:0; padding:9px 5px; font-size:.76rem; white-space:nowrap; }
+        #dishesTableWrapper tbody td:nth-child(9) .btn-warning { background:#bd8733; color:#fff; }
+        #dishesTableWrapper tbody td:nth-child(9) .btn-danger { background:#a92732; color:#fff; }
+        #dishesTableWrapper tbody tr.empty-row { display:block; text-align:center; }
+    }
+</style>
+</head>
+<body>
+
+<div class="role-screen" id="roleScreen">
+    <div class="landing-inner">
+        <div class="landing-brand"><span class="landing-brand-mark">S</span> Shadow</div>
+        <div class="landing-copy">
+            <div class="landing-eyebrow">Городская кухня · меню онлайн</div>
+            <h1>Любимые блюда — в пару нажатий</h1>
+            <p class="landing-description">Выбирайте бургеры, горячие блюда и десерты. Соберите заказ в удобном меню и выберите доставку или самовывоз.</p>
+        </div>
+        <div class="role-cards">
+            <div class="role-card primary-choice" onclick="enterAs('client')">
+                <h2>Открыть меню <span aria-hidden="true">↗</span></h2>
+                <p>Посмотреть блюда и собрать заказ</p>
+            </div>
+            <div class="role-card" onclick="enterAs('admin')">
+                <h2>Панель ресторана</h2>
+                <p>Меню, заказы и настройки</p>
+            </div>
+        </div>
+        <div class="landing-note"><strong>Интерактивная демонстрация.</strong> Заказы и настройки сохраняются в браузере на этом устройстве. Для приёма реальных заказов потребуется подключить сервер и выбранный способ оплаты.</div>
+    </div>
+</div>
+
+<!-- Админ-панель -->
+<div class="app" id="adminApp">
+    <div class="topbar">
+        <h1>👨‍🍳 Админ: <span id="adminRestName">Shadow</span></h1>
+        <div>
+            <button class="topbar-btn" onclick="toggleTheme()">🌓</button>
+            <button class="topbar-btn" onclick="logout()">🚪 Выйти</button>
+        </div>
+    </div>
+    <div class="admin-layout">
+        <div class="sidebar">
+            <div class="sidebar-item active" onclick="showAdminPage('dashboard', this)">📊 Дашборд</div>
+            <div class="sidebar-item" onclick="showAdminPage('orders', this)">📦 Заказы <span class="badge" id="newOrdersBadge">0</span></div>
+            <div class="sidebar-item" onclick="showAdminPage('menu', this)">🍔 Меню</div>
+            <div class="sidebar-item" onclick="showAdminPage('seasons', this)">🌦️ Сезоны</div>
+            <div class="sidebar-item" onclick="showAdminPage('analytics', this)">📈 Аналитика</div>
+            <div class="sidebar-item" onclick="showAdminPage('promos', this)">🎟️ Промокоды</div>
+            <div class="sidebar-item" onclick="showAdminPage('settings', this)">⚙️ Настройки</div>
+        </div>
+        <div class="admin-content">
+            <div class="page active" id="page-dashboard">
+                <h2>📊 Дашборд</h2>
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="value" id="stat-orders">0</div><div class="label">Всего заказов</div></div>
+                    <div class="stat-card orange"><div class="value" id="stat-new">0</div><div class="label">Новых</div></div>
+                    <div class="stat-card green"><div class="value" id="stat-revenue">0 ₽</div><div class="label">Выручка</div></div>
+                    <div class="stat-card blue"><div class="value" id="stat-profit">0 ₽</div><div class="label">Прибыль</div></div>
+                    <div class="stat-card"><div class="value" id="stat-dishes">0</div><div class="label">Позиций</div></div>
+                    <div class="stat-card green"><div class="value" id="stat-avg">0 ₽</div><div class="label">Средний чек</div></div>
+                </div>
+                <div id="currentSeasonBanner" style="padding:15px; border-radius:10px; margin-bottom:20px; color:#fff; text-align:center"></div>
+                <h3 style="margin-bottom:15px; color:var(--secondary)">Последние заказы</h3>
+                <div id="dashboardOrders"></div>
+            </div>
+
+            <div class="page" id="page-orders">
+                <h2>📦 Управление заказами</h2>
+                <div style="margin-bottom:15px; display:flex; gap:10px; flex-wrap:wrap">
+                    <button class="btn btn-secondary" onclick="filterOrders('all')">Все</button>
+                    <button class="btn btn-danger" onclick="filterOrders('new')">Новые</button>
+                    <button class="btn btn-warning" onclick="filterOrders('cooking')">Готовятся</button>
+                    <button class="btn btn-success" onclick="filterOrders('ready')">Готовы</button>
+                    <button class="btn btn-primary" onclick="filterOrders('done')">Выданы</button>
+                </div>
+                <div class="orders-grid" id="ordersList"></div>
+            </div>
+
+            <div class="page" id="page-menu">
+                <h2>🍔 Управление меню</h2>
+                <div style="margin-bottom:15px; display:flex; gap:10px; flex-wrap:wrap">
+                    <button class="btn btn-primary" onclick="openDishModal()">+ Добавить блюдо</button>
+                    <button class="btn btn-secondary" onclick="filterDishesBySeason('all')">🍽️ Все</button>
+                    <button class="btn btn-secondary" onclick="filterDishesBySeason('winter')">❄️ Зима</button>
+                    <button class="btn btn-secondary" onclick="filterDishesBySeason('spring')">🌸 Весна</button>
+                    <button class="btn btn-secondary" onclick="filterDishesBySeason('summer')">☀️ Лето</button>
+                    <button class="btn btn-secondary" onclick="filterDishesBySeason('autumn')">🍂 Осень</button>
+                </div>
+                <div class="dishes-table dishes-menu-table" id="dishesTableWrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Фото</th>
+                                <th>Название</th>
+                                <th>Раздел</th>
+                                <th>Сезон</th>
+                                <th>Метки</th>
+                                <th>Вес</th>
+                                <th>Цена</th>
+                                <th>⭐</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dishesTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="page" id="page-seasons">
+                <h2>🌦️ Управление сезонами</h2>
+                <div class="season-stats" id="seasonStats"></div>
+                <div style="background:var(--card); padding:20px; border-radius:12px; margin-bottom:20px">
+                    <h3 style="color:var(--secondary); margin-bottom:15px">📅 Текущий сезон</h3>
+                    <p style="margin-bottom:15px; color:var(--text-light)">Сейчас: <strong id="currentSeasonLabel" style="font-size:1.2em"></strong></p>
+                    <div class="form-group">
+                        <label>Ручная установка сезона (для тестирования)</label>
+                        <select id="manualSeason" onchange="setManualSeason()">
+                            <option value="auto">🔄 Авто (по дате)</option>
+                            <option value="winter">❄️ Зима</option>
+                            <option value="spring">🌸 Весна</option>
+                            <option value="summer">☀️ Лето</option>
+                            <option value="autumn">🍂 Осень</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="page" id="page-analytics">
+                <h2>📈 Аналитика</h2>
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="value" id="an-top-dish">—</div><div class="label">Самое популярное</div></div>
+                    <div class="stat-card green"><div class="value" id="an-top-section">—</div><div class="label">Популярный раздел</div></div>
+                    <div class="stat-card blue"><div class="value" id="an-profitable">—</div><div class="label">Самое прибыльное</div></div>
+                    <div class="stat-card orange"><div class="value" id="an-rating">—</div><div class="label">Лучший рейтинг</div></div>
+                </div>
+                <h3 style="margin:25px 0 15px; color:var(--secondary)">📊 По сезонам</h3>
+                <div id="seasonAnalytics"></div>
+            </div>
+
+            <div class="page" id="page-promos">
+                <h2>🎟️ Промокоды</h2>
+                <button class="btn btn-primary" onclick="openPromoModal()" style="margin-bottom:15px">+ Создать промокод</button>
+                <div class="dishes-table">
+                    <table>
+                        <thead><tr><th>Код</th><th>Тип</th><th>Значение</th><th>Использовано</th><th>Статус</th><th>Действия</th></tr></thead>
+                        <tbody id="promosTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="page" id="page-settings">
+                <h2>⚙️ Настройки</h2>
+                <div style="max-width:500px; background:var(--card); padding:25px; border-radius:12px">
+                    <div class="form-group"><label>Название</label><input type="text" id="setRestName"></div>
+                    <div class="form-group"><label>Слоган</label><input type="text" id="setSlogan"></div>
+                    <div class="form-group"><label>Телефон</label><input type="text" id="setPhone"></div>
+                    <div class="form-group"><label>Адрес</label><input type="text" id="setAddress"></div>
+                    <div class="form-group"><label>Мин. сумма заказа, ₽</label><input type="number" id="setMinOrder" min="0"></div>
+                    <div class="form-group"><label>Стоимость доставки, ₽</label><input type="number" id="setDeliveryPrice" min="0"></div>
+                    <button class="btn btn-success" onclick="saveSettings()">💾 Сохранить</button>
+                    <button class="btn btn-danger" onclick="resetAllData()" style="margin-left:10px">🗑️ Сбросить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Клиент -->
+<div class="app" id="clientApp">
+    <div class="topbar">
+        <h1>🍔 <span id="clientRestName">Shadow</span></h1>
+        <div>
+            <button class="topbar-btn" onclick="toggleTheme()">🌓</button>
+            <button class="topbar-btn" onclick="showClientPage('favorites')">❤️</button>
+            <button class="topbar-btn" onclick="showClientPage('menu')">🍽️ Меню</button>
+            <button class="topbar-btn" onclick="showClientPage('orders')">📦 Заказы</button>
+            <button class="topbar-btn" onclick="logout()">🚪</button>
+        </div>
+    </div>
+    <div class="client-layout">
+        <div class="page active" id="client-page-menu">
+            <div class="client-hero">
+                <h2 id="heroSlogan">Вкусно. Быстро. По-домашнему.</h2>
+                <p id="heroAddress"></p>
+                <div class="season-info" id="heroSeason"></div>
+            </div>
+            <div class="search-bar"><input type="text" id="searchInput" placeholder="🔍 Найти блюдо..." oninput="renderClientMenu()"></div>
+            <div class="filter-section">
+                <div class="filter-label">🌦️ Сезон</div>
+                <div class="categories" id="seasonsBar"></div>
+            </div>
+            <div class="filter-section">
+                <div class="filter-label">🍽️ Раздел</div>
+                <div class="categories" id="categoriesBar"></div>
+            </div>
+            <div class="menu-grid" id="clientMenuGrid"></div>
+        </div>
+        <div class="page" id="client-page-favorites">
+            <h2 style="color:var(--secondary); margin-bottom:20px">❤️ Избранное</h2>
+            <div class="menu-grid" id="favoritesGrid"></div>
+        </div>
+        <div class="page" id="client-page-orders">
+            <h2 style="color:var(--secondary); margin-bottom:20px">📦 Мои заказы</h2>
+            <div id="myOrdersList"></div>
+        </div>
+    </div>
+    <button class="cart-btn" onclick="toggleCart()">🛒<span class="cart-count" id="cartCount">0</span></button>
+    <div class="cart-panel" id="cartPanel">
+        <div class="cart-header">
+            <h3>🛒 Корзина</h3>
+            <button class="cart-close" onclick="toggleCart()">✕</button>
+        </div>
+        <div class="cart-items" id="cartItems"></div>
+        <div class="cart-footer">
+            <div class="promo-input">
+                <input type="text" id="promoCode" placeholder="Промокод">
+                <button class="btn btn-primary" onclick="applyPromo()">Применить</button>
+            </div>
+            <div id="promoInfo"></div>
+            <div class="cart-total"><span>Итого:</span><span class="sum" id="cartTotal">0 ₽</span></div>
+            <button class="btn btn-success" style="width:100%; padding:12px; font-size:1em" onclick="openCheckout()">📝 Оформить заказ</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка блюда -->
+<div class="modal-overlay" id="dishModal">
+    <div class="modal">
+        <h3 id="dishModalTitle">Добавить блюдо</h3>
+        <div class="form-group"><label>Название *</label><input type="text" id="dishName"></div>
+        <div class="form-row">
+            <div class="form-group"><label>Раздел *</label><input type="text" id="dishSection"></div>
+            <div class="form-group"><label>Вес / Объём</label><input type="text" id="dishWeight"></div>
+        </div>
+        <div class="form-group"><label>Описание</label><textarea id="dishDesc" rows="2"></textarea></div>
+        <div class="form-group"><label>Состав</label><textarea id="dishIngredients" rows="2"></textarea></div>
+        <div class="form-row">
+            <div class="form-group"><label>Себестоимость, ₽</label><input type="number" id="dishCost" min="0"></div>
+            <div class="form-group"><label>Цена, ₽ *</label><input type="number" id="dishPrice" min="0"></div>
+        </div>
+        <div class="form-row">
+            <div class="form-group"><label>Старая цена</label><input type="number" id="dishOldPrice" min="0"></div>
+            <div class="form-group"><label>Эмодзи</label><input type="text" id="dishEmoji" maxlength="4"></div>
+        </div>
+        <div class="form-group">
+            <label>🖼️ URL картинки (необязательно — если пусто, будет красивый градиент с emoji)</label>
+            <input type="text" id="dishImage" placeholder="https://example.com/burger.jpg" oninput="previewImage()">
+            <img id="imagePreview" class="image-preview" alt="Превью">
+            <small style="color:var(--text-light); font-size:0.8em">💡 Совет: оставьте пустым — будет красивый градиент с большим emoji</small>
+        </div>
+        <div class="form-group">
+            <label>🌦️ Сезон</label>
+            <select id="dishSeason">
+                <option value="all">🍽️ Всесезонное</option>
+                <option value="winter">❄️ Зима</option>
+                <option value="spring">🌸 Весна</option>
+                <option value="summer">☀️ Лето</option>
+                <option value="autumn">🍂 Осень</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Метки</label>
+            <div class="tag-checkboxes">
+                <div class="tag-checkbox" data-tag="new" onclick="toggleTag(this)">🆕 Новинка</div>
+                <div class="tag-checkbox" data-tag="hit" onclick="toggleTag(this)">🔥 Хит</div>
+                <div class="tag-checkbox" data-tag="sale" onclick="toggleTag(this)">💥 Акция</div>
+            </div>
+        </div>
+        <div style="display:flex; gap:10px">
+            <button class="btn btn-success" onclick="saveDish()">💾 Сохранить</button>
+            <button class="btn btn-secondary" onclick="closeModal('dishModal')">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка заказа -->
+<div class="modal-overlay" id="checkoutModal">
+    <div class="modal">
+        <h3>📝 Оформление заказа</h3>
+        <div class="form-group"><label>Имя *</label><input type="text" id="coName"></div>
+        <div class="form-group"><label>Телефон *</label><input type="text" id="coPhone"></div>
+        <div class="form-group"><label>Тип получения</label><select id="coType" onchange="toggleDelivery()"><option value="pickup">Самовывоз</option><option value="delivery">Доставка</option></select></div>
+        <div class="form-group" id="coAddressGroup" style="display:none"><label>Адрес доставки</label><input type="text" id="coAddress"></div>
+        <div class="form-group"><label>Комментарий</label><textarea id="coComment" rows="2"></textarea></div>
+        <div style="background:rgba(0,0,0,0.03); padding:15px; border-radius:8px; margin-bottom:15px">
+            <div style="display:flex; justify-content:space-between"><span>Сумма:</span><span id="coSubtotal">0 ₽</span></div>
+            <div id="coDiscountRow" style="display:none; color:#4caf50"><div style="display:flex; justify-content:space-between"><span>Скидка:</span><span id="coDiscount">-0 ₽</span></div></div>
+            <div id="coDeliveryRow" style="display:none"><div style="display:flex; justify-content:space-between"><span>Доставка:</span><span id="coDelivery">0 ₽</span></div></div>
+            <div style="display:flex; justify-content:space-between; font-size:1.3em; font-weight:bold; margin-top:10px; border-top:2px solid var(--border); padding-top:10px">
+                <span>К оплате:</span><span style="color:var(--primary)" id="coTotal">0 ₽</span>
+            </div>
+        </div>
+        <div style="display:flex; gap:10px">
+            <button class="btn btn-success" onclick="placeOrder()">✅ Подтвердить</button>
+            <button class="btn btn-secondary" onclick="closeModal('checkoutModal')">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="promoModal">
+    <div class="modal">
+        <h3>🎟️ Создать промокод</h3>
+        <div class="form-group"><label>Код</label><input type="text" id="promoCodeInput"></div>
+        <div class="form-group"><label>Тип</label><select id="promoType"><option value="percent">Процент</option><option value="fixed">Фикс. сумма</option></select></div>
+        <div class="form-group"><label>Значение</label><input type="number" id="promoValue" min="1"></div>
+        <div class="form-group"><label>Лимит (0 = безлим)</label><input type="number" id="promoLimit" min="0" value="0"></div>
+        <div style="display:flex; gap:10px">
+            <button class="btn btn-success" onclick="savePromo()">💾 Создать</button>
+            <button class="btn btn-secondary" onclick="closeModal('promoModal')">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="pickupModal">
+    <div class="modal" style="text-align:center">
+        <div class="success-animation">
+            <div class="checkmark-circle"><div class="checkmark">✓</div></div>
+            <h3 style="color:#4caf50; margin-bottom:10px">Заказ получен!</h3>
+            <p style="color:var(--text-light); margin-bottom:15px">Приятного аппетита! 🍔</p>
+            <p style="margin-bottom:20px">Оцените заказ:</p>
+            <div class="stars" id="pickupStars">
+                <span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span>
+            </div>
+            <button class="btn btn-primary" style="margin-top:20px" onclick="closePickupModal()">Отлично!</button>
+        </div>
+    </div>
+</div>
+
+<div class="notification" id="notification"></div>
+
+<script>
+    const STORAGE_KEYS = {
+        dishes: 'ff_dishes_v7', orders: 'ff_orders_v7', settings: 'ff_settings_v7',
+        cart: 'ff_cart_v7', clientId: 'ff_client_id_v7', favorites: 'ff_favorites_v7',
+        promos: 'ff_promos_v7', appliedPromo: 'ff_applied_promo_v7',
+        theme: 'ff_theme_v7', manualSeason: 'ff_manual_season_v7'
+    };
+
+    const SEASONS = {
+        winter: { name: 'Зима', icon: '❄️', months: [12, 1, 2], gradient: 'linear-gradient(135deg, #1976d2, #42a5f5)' },
+        spring: { name: 'Весна', icon: '🌸', months: [3, 4, 5], gradient: 'linear-gradient(135deg, #43a047, #66bb6a)' },
+        summer: { name: 'Лето', icon: '☀️', months: [6, 7, 8], gradient: 'linear-gradient(135deg, #fb8c00, #ffa726)' },
+        autumn: { name: 'Осень', icon: '🍂', months: [9, 10, 11], gradient: 'linear-gradient(135deg, #6d4c41, #8d6e63)' }
+    };
+
+    // УНИКАЛЬНЫЕ ГРАДИЕНТЫ ДЛЯ КАЖДОГО БЛЮДА (гарантированно работают)
+    const DISH_GRADIENTS = [
+        'linear-gradient(135deg, #ff9a56 0%, #ff6a88 100%)',
+        'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+        'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+        'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+        'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+        'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)',
+        'linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)',
+        'linear-gradient(135deg, #ff6e7f 0%, #bfe9ff 100%)',
+        'linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%)',
+        'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
+        'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        'linear-gradient(135deg, #f6d365 0%, #fda085 100%)',
+        'linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%)',
+        'linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%)',
+        'linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%)',
+        'linear-gradient(135deg, #fdcbf1 0%, #e6dee9 100%)',
+        'linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)',
+        'linear-gradient(135deg, #fad0c4 0%, #ffd1ff 100%)',
+        'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)',
+        'linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)'
+    ];
+
+    function loadData(key, def = []) {
+        try { return JSON.parse(localStorage.getItem(key)) || def; } catch { return def; }
+    }
+    function saveData(key, data) { localStorage.setItem(key, JSON.stringify(data)); }
+
+    function getCurrentSeason() {
+        const manual = localStorage.getItem(STORAGE_KEYS.manualSeason);
+        if (manual && manual !== 'auto') return manual;
+        const month = new Date().getMonth() + 1;
+        for (const [key, s] of Object.entries(SEASONS)) {
+            if (s.months.includes(month)) return key;
+        }
+        return 'winter';
+    }
+
+    function setManualSeason() {
+        const val = document.getElementById('manualSeason').value;
+        localStorage.setItem(STORAGE_KEYS.manualSeason, val);
+        loadAdminData();
+        showNotification('Сезон обновлён');
+    }
+
+    function seasonBadge(key) {
+        if (key === 'all') return '<span class="season-badge season-all">🍽️ Всесезон</span>';
+        return `<span class="season-badge season-${key}">${SEASONS[key].icon} ${SEASONS[key].name}</span>`;
+    }
+
+    // Генерация градиента для блюда по его id
+    function getDishGradient(dishId) {
+        return DISH_GRADIENTS[(dishId - 1) % DISH_GRADIENTS.length];
+    }
+
+    // Рендер картинки блюда — ГАРАНТИРОВАННО РАБОТАЕТ
+    function renderDishImage(d, size = 'card') {
+        const emoji = d.emoji || '🍽️';
+        const gradient = getDishGradient(d.id);
+
+        if (size === 'thumb') {
+            // Миниатюра в таблице админа
+            if (d.image) {
+                return `<img src="${d.image}" class="dish-thumb" alt="${d.name}" onerror="this.outerHTML='<div class=\\'dish-thumb-emoji\\' style=\\'background:${gradient}\\'>${emoji}</div>'">`;
+            }
+            return `<div class="dish-thumb-emoji" style="background:${gradient}">${emoji}</div>`;
+        }
+
+        // Большая картинка в карточке клиента
+        if (d.image) {
+            return `
+                <div class="dish-emoji-bg" style="background:${gradient}">${emoji}</div>
+                <img src="${d.image}" class="dish-image" alt="${d.name}" onerror="this.style.display='none'">
+            `;
+        }
+        return `<div class="dish-emoji-bg" style="background:${gradient}">${emoji}</div>`;
+    }
+
+    // МЕНЮ С ГАРАНТИРОВАННЫМИ КАРТИНКАМИ
+    function initDefaults() {
+        if (!localStorage.getItem(STORAGE_KEYS.dishes)) {
+            saveData(STORAGE_KEYS.dishes, [
+                // ЗИМА
+                { id: 1, name: 'Глинтвейн безалкогольный', section: 'Напитки', desc: 'Горячий виноградный напиток с пряностями', ingredients: 'Виноградный сок, корица, гвоздика, апельсин, мёд', weight: '250 мл', cost: 60, price: 220, oldPrice: 0, season: 'winter', tags: ['hit'], emoji: '🍷', image: '', rating: 4.9, ratingCount: 89, sold: 345 },
+                { id: 2, name: 'Горячий шоколад', section: 'Напитки', desc: 'Густой бельгийский шоколад со сливками', ingredients: 'Шоколад тёмный, молоко, сливки, маршмеллоу', weight: '300 мл', cost: 80, price: 280, oldPrice: 0, season: 'winter', tags: ['hit'], emoji: '🍫', image: '', rating: 4.9, ratingCount: 156, sold: 678 },
+                { id: 3, name: 'Имбирный чай с лимоном', section: 'Напитки', desc: 'Согревающий чай с имбирём и мёдом', ingredients: 'Чай чёрный, имбирь, лимон, мёд', weight: '350 мл', cost: 40, price: 160, oldPrice: 0, season: 'winter', tags: [], emoji: '🍵', image: '', rating: 4.7, ratingCount: 67, sold: 234 },
+                { id: 4, name: 'Борщ с говядиной', section: 'Супы', desc: 'Наваристый украинский борщ', ingredients: 'Говядина, свёкла, капуста, картофель, морковь, лук, сметана', weight: '350 мл', cost: 120, price: 320, oldPrice: 0, season: 'winter', tags: ['hit'], emoji: '🍲', image: '', rating: 4.8, ratingCount: 123, sold: 456 },
+                { id: 5, name: 'Солянка мясная', section: 'Супы', desc: 'Густая солянка с тремя видами мяса', ingredients: 'Говядина, ветчина, колбаса, солёные огурцы, оливки, лимон', weight: '380 мл', cost: 150, price: 380, oldPrice: 0, season: 'winter', tags: [], emoji: '🍲', image: '', rating: 4.7, ratingCount: 78, sold: 234 },
+                { id: 6, name: 'Пирог с яблоком и корицей', section: 'Десерты', desc: 'Тёплый пирог с ванильным мороженым', ingredients: 'Мука, яблоки, корица, сахар, масло, мороженое', weight: '180 г', cost: 85, price: 260, oldPrice: 0, season: 'winter', tags: ['new'], emoji: '🥧', image: '', rating: 4.8, ratingCount: 45, sold: 167 },
+
+                // ВЕСНА
+                { id: 7, name: 'Смузи "Весенний"', section: 'Напитки', desc: 'Клубника, банан, шпинат, йогурт', ingredients: 'Клубника, банан, шпинат, натуральный йогурт, мёд', weight: '400 мл', cost: 90, price: 290, oldPrice: 0, season: 'spring', tags: ['hit', 'new'], emoji: '🥤', image: '', rating: 4.9, ratingCount: 67, sold: 234 },
+                { id: 8, name: 'Салат с черемшой', section: 'Салаты', desc: 'Свежая черемша с яйцом и сметаной', ingredients: 'Черемша, яйцо, сметана, редис, соль', weight: '220 г', cost: 95, price: 280, oldPrice: 0, season: 'spring', tags: ['season'], emoji: '🥗', image: '', rating: 4.6, ratingCount: 34, sold: 89 },
+                { id: 9, name: 'Зелёный суп со щавелем', section: 'Супы', desc: 'Лёгкий весенний суп с яйцом', ingredients: 'Щавель, картофель, яйцо, сметана, зелень', weight: '320 мл', cost: 70, price: 220, oldPrice: 0, season: 'spring', tags: [], emoji: '🍲', image: '', rating: 4.5, ratingCount: 28, sold: 67 },
+                { id: 10, name: 'Витаминный боул', section: 'Салаты', desc: 'Киноа, авокадо, манго, гранола', ingredients: 'Киноа, авокадо, манго, гранола, мёд, лайм', weight: '300 г', cost: 180, price: 420, oldPrice: 0, season: 'spring', tags: ['new'], emoji: '🥗', image: '', rating: 4.8, ratingCount: 45, sold: 123 },
+                { id: 11, name: 'Детокс-сок', section: 'Напитки', desc: 'Сельдерей, яблоко, огурец, имбирь', ingredients: 'Сельдерей, яблоко зелёное, огурец, имбирь, лимон', weight: '350 мл', cost: 85, price: 260, oldPrice: 0, season: 'spring', tags: [], emoji: '🥬', image: '', rating: 4.4, ratingCount: 23, sold: 56 },
+
+                // ЛЕТО
+                { id: 12, name: 'Окрошка на квасе', section: 'Супы', desc: 'Классическая летняя окрошка', ingredients: 'Квас, огурец, редис, яйцо, картофель, колбаса, зелень', weight: '380 мл', cost: 95, price: 260, oldPrice: 0, season: 'summer', tags: ['hit'], emoji: '🥣', image: '', rating: 4.8, ratingCount: 189, sold: 678 },
+                { id: 13, name: 'Гаспачо', section: 'Супы', desc: 'Холодный испанский суп из томатов', ingredients: 'Томаты, огурец, перец, лук, оливковое масло, чеснок', weight: '300 мл', cost: 110, price: 290, oldPrice: 0, season: 'summer', tags: [], emoji: '🍅', image: '', rating: 4.6, ratingCount: 67, sold: 234 },
+                { id: 14, name: 'Домашний лимонад', section: 'Напитки', desc: 'С лимоном, мятой и имбирём', ingredients: 'Лимон, мята, имбирь, сахар, вода газированная', weight: '500 мл', cost: 50, price: 180, oldPrice: 0, season: 'summer', tags: ['hit'], emoji: '🍋', image: '', rating: 4.9, ratingCount: 234, sold: 1023 },
+                { id: 15, name: 'Мороженое 3 шарика', section: 'Десерты', desc: 'Ваниль, шоколад, клубника', ingredients: 'Молоко, сливки, сахар, ваниль, какао, клубника', weight: '180 г', cost: 60, price: 180, oldPrice: 0, season: 'summer', tags: ['hit'], emoji: '🍨', image: '', rating: 4.8, ratingCount: 156, sold: 789 },
+                { id: 16, name: 'Арбуз свежий', section: 'Десерты', desc: 'Сладкий спелый арбуз (порция)', ingredients: 'Арбуз свежий', weight: '300 г', cost: 30, price: 120, oldPrice: 0, season: 'summer', tags: ['sale'], emoji: '🍉', image: '', rating: 4.7, ratingCount: 89, sold: 345 },
+                { id: 17, name: 'Фруктовый салат', section: 'Салаты', desc: 'Сезонные свежие фрукты', ingredients: 'Клубника, банан, киви, манго, мята, йогурт', weight: '280 г', cost: 120, price: 320, oldPrice: 0, season: 'summer', tags: [], emoji: '🍓', image: '', rating: 4.7, ratingCount: 78, sold: 289 },
+                { id: 18, name: 'Айс-латте', section: 'Напитки', desc: 'Холодный кофе со льдом и молоком', ingredients: 'Эспрессо, молоко, лёд, сироп', weight: '400 мл', cost: 70, price: 240, oldPrice: 0, season: 'summer', tags: ['new'], emoji: '🧋', image: '', rating: 4.8, ratingCount: 112, sold: 456 },
+
+                // ОСЕНЬ
+                { id: 19, name: 'Тыквенный суп-пюре', section: 'Супы', desc: 'Нежный крем-суп с имбирём', ingredients: 'Тыква, лук, имбирь, сливки, мускатный орех', weight: '320 мл', cost: 95, price: 280, oldPrice: 0, season: 'autumn', tags: ['hit'], emoji: '🎃', image: '', rating: 4.9, ratingCount: 134, sold: 567 },
+                { id: 20, name: 'Латте "Тыквенный"', section: 'Напитки', desc: 'Кофе с тыквенным сиропом и специями', ingredients: 'Эспрессо, молоко, тыквенный сироп, корица, мускат', weight: '350 мл', cost: 80, price: 280, oldPrice: 0, season: 'autumn', tags: ['hit', 'new'], emoji: '☕', image: '', rating: 4.9, ratingCount: 178, sold: 789 },
+                { id: 21, name: 'Пирог с тыквой', section: 'Десерты', desc: 'Классический pumpkin pie', ingredients: 'Тыква, мука, масло, сахар, корица, имбирь, сливки', weight: '160 г', cost: 75, price: 240, oldPrice: 0, season: 'autumn', tags: [], emoji: '🥧', image: '', rating: 4.7, ratingCount: 67, sold: 234 },
+                { id: 22, name: 'Салат с тыквой и фетой', section: 'Салаты', desc: 'Запечёная тыква с фетой и рукколой', ingredients: 'Тыква запечёная, фета, руккола, грецкий орех, мёд', weight: '260 г', cost: 140, price: 360, oldPrice: 0, season: 'autumn', tags: ['new'], emoji: '🥗', image: '', rating: 4.8, ratingCount: 45, sold: 156 },
+                { id: 23, name: 'Горячий яблочный сидр', section: 'Напитки', desc: 'Безалкогольный сидр с пряностями', ingredients: 'Яблочный сок, корица, гвоздика, апельсин', weight: '300 мл', cost: 55, price: 200, oldPrice: 0, season: 'autumn', tags: [], emoji: '🍎', image: '', rating: 4.6, ratingCount: 56, sold: 189 },
+                { id: 24, name: 'Грибной крем-суп', section: 'Супы', desc: 'Из белых грибов со сливками', ingredients: 'Белые грибы, картофель, сливки, лук, масло трюфельное', weight: '320 мл', cost: 130, price: 340, oldPrice: 0, season: 'autumn', tags: [], emoji: '🍄', image: '', rating: 4.8, ratingCount: 89, sold: 312 },
+
+                // ВСЕСЕЗОННЫЕ
+                { id: 25, name: 'Классический бургер', section: 'Бургеры', desc: 'Говяжья котлета, салат, томат, сыр', ingredients: 'Говядина, булочка бриошь, салат, томат, сыр чеддер, соус', weight: '250 г', cost: 110, price: 290, oldPrice: 0, season: 'all', tags: ['hit'], emoji: '🍔', image: '', rating: 4.9, ratingCount: 456, sold: 1892 },
+                { id: 26, name: 'Чизбургер двойной', section: 'Бургеры', desc: 'Две котлеты, двойной сыр', ingredients: 'Говядина x2, булочка, сыр x2, огурцы маринованные', weight: '350 г', cost: 160, price: 390, oldPrice: 0, season: 'all', tags: ['hit'], emoji: '🍔', image: '', rating: 4.8, ratingCount: 234, sold: 987 },
+                { id: 27, name: 'Чикен бургер', section: 'Бургеры', desc: 'Куриное филе в панировке, айоли', ingredients: 'Куриное филе, панировка, булочка, айоли, салат', weight: '240 г', cost: 120, price: 320, oldPrice: 0, season: 'all', tags: [], emoji: '🍗', image: '', rating: 4.7, ratingCount: 167, sold: 756 },
+                { id: 28, name: 'Картошка фри (стандарт)', section: 'Гарниры', desc: 'Хрустящий картофель с солью', ingredients: 'Картофель, масло растительное, соль', weight: '120 г', cost: 30, price: 120, oldPrice: 0, season: 'all', tags: ['hit'], emoji: '🍟', image: '', rating: 4.7, ratingCount: 567, sold: 2345 },
+                { id: 29, name: 'Наггетсы 6 шт', section: 'Закуски', desc: 'Куриные в панировке', ingredients: 'Куриное филе, панировка, специи', weight: '150 г', cost: 80, price: 220, oldPrice: 0, season: 'all', tags: ['hit'], emoji: '🍗', image: '', rating: 4.7, ratingCount: 345, sold: 1234 },
+                { id: 30, name: 'Кола 0.5', section: 'Напитки', desc: 'Газированный напиток', ingredients: 'Вода газированная, сахар, кофеин', weight: '500 мл', cost: 35, price: 120, oldPrice: 0, season: 'all', tags: [], emoji: '🥤', image: '', rating: 4.6, ratingCount: 456, sold: 2567 },
+                { id: 31, name: 'Капучино', section: 'Напитки', desc: 'С молочной пенкой', ingredients: 'Эспрессо, молоко, молочная пенка', weight: '300 мл', cost: 55, price: 180, oldPrice: 0, season: 'all', tags: [], emoji: '☕', image: '', rating: 4.8, ratingCount: 234, sold: 987 },
+                { id: 32, name: 'Комбо №1', section: 'Комбо-наборы', desc: 'Бургер + картошка фри + кола 0.5', ingredients: 'Классический бургер, картошка фри, кола 0.5', weight: '870 г/мл', cost: 220, price: 490, oldPrice: 530, season: 'all', tags: ['hit', 'sale'], emoji: '🎁', image: '', rating: 4.9, ratingCount: 345, sold: 1567 },
+                { id: 33, name: 'Чизкейк Нью-Йорк', section: 'Десерты', desc: 'Классический сливочный', ingredients: 'Сливочный сыр, печенье, сахар, сливки, яйца', weight: '150 г', cost: 90, price: 240, oldPrice: 0, season: 'all', tags: ['hit'], emoji: '🍰', image: '', rating: 4.9, ratingCount: 189, sold: 789 },
+                { id: 34, name: 'Цезарь с курицей', section: 'Салаты', desc: 'Куриное филе, салат романо, пармезан', ingredients: 'Куриное филе, салат романо, пармезан, сухарики, соус', weight: '280 г', cost: 130, price: 320, oldPrice: 0, season: 'all', tags: ['hit'], emoji: '🥗', image: '', rating: 4.8, ratingCount: 167, sold: 678 },
+                { id: 35, name: 'Сырный соус', section: 'Соусы', desc: 'Нежный сырный', ingredients: 'Сыр чеддер, сливки, специи', weight: '30 мл', cost: 18, price: 60, oldPrice: 0, season: 'all', tags: [], emoji: '🧀', image: '', rating: 4.8, ratingCount: 234, sold: 1567 }
+            ]);
+        }
+        if (!localStorage.getItem(STORAGE_KEYS.orders)) saveData(STORAGE_KEYS.orders, []);
+        if (!localStorage.getItem(STORAGE_KEYS.settings)) {
+            saveData(STORAGE_KEYS.settings, {
+                name: 'Shadow', slogan: 'Вкусно. Быстро. По-домашнему.',
+                phone: '', address: '',
+                minOrder: 300, deliveryPrice: 200
+            });
+        }
+        const savedSettings = loadData(STORAGE_KEYS.settings, null);
+        if (savedSettings && ['БыстроЕда', 'Мой Фастфуд'].includes(savedSettings.name)) {
+            savedSettings.name = 'Shadow';
+            saveData(STORAGE_KEYS.settings, savedSettings);
+        }
+        if (!localStorage.getItem(STORAGE_KEYS.cart)) saveData(STORAGE_KEYS.cart, []);
+        if (!localStorage.getItem(STORAGE_KEYS.clientId)) {
+            saveData(STORAGE_KEYS.clientId, 'client_' + Date.now() + '_' + Math.random().toString(36).substr(2,5));
+        }
+        if (!localStorage.getItem(STORAGE_KEYS.favorites)) saveData(STORAGE_KEYS.favorites, []);
+        if (!localStorage.getItem(STORAGE_KEYS.promos)) {
+            saveData(STORAGE_KEYS.promos, [
+                { code: 'WELCOME10', type: 'percent', value: 10, limit: 0, used: 0, active: true },
+                { code: 'SEASON20', type: 'percent', value: 20, limit: 100, used: 23, active: true }
+            ]);
+        }
+        if (localStorage.getItem(STORAGE_KEYS.theme) === 'dark') document.body.classList.add('dark');
+    }
+
+    let currentRole = null;
+
+    function enterAs(role) {
+        currentRole = role;
+        document.getElementById('roleScreen').style.display = 'none';
+        if (role === 'admin') {
+            document.getElementById('adminApp').classList.add('active');
+            loadAdminData();
+            startAdminPolling();
+        } else {
+            document.getElementById('clientApp').classList.add('active');
+            loadClientData();
+            startClientPolling();
+        }
+    }
+
+    function logout() {
+        stopPolling();
+        document.getElementById('adminApp').classList.remove('active');
+        document.getElementById('clientApp').classList.remove('active');
+        document.getElementById('roleScreen').style.display = 'flex';
+        currentRole = null;
+    }
+
+    function toggleTheme() {
+        document.body.classList.toggle('dark');
+        saveData(STORAGE_KEYS.theme, document.body.classList.contains('dark') ? 'dark' : 'light');
+    }
+
+    let adminPollingInterval = null, clientPollingInterval = null;
+
+    function startAdminPolling() {
+        adminPollingInterval = setInterval(() => {
+            updateDashboard();
+            updateNewOrdersBadge();
+            if (document.getElementById('page-orders').classList.contains('active')) renderOrders();
+            if (document.getElementById('page-analytics').classList.contains('active')) renderAnalytics();
+            if (document.getElementById('page-seasons').classList.contains('active')) renderSeasonsPage();
+        }, 3000);
+    }
+
+    function startClientPolling() {
+        clientPollingInterval = setInterval(() => {
+            renderClientMenu();
+            if (document.getElementById('client-page-orders').classList.contains('active')) renderMyOrders();
+        }, 3000);
+    }
+
+    function stopPolling() {
+        if (adminPollingInterval) clearInterval(adminPollingInterval);
+        if (clientPollingInterval) clearInterval(clientPollingInterval);
+    }
+
+    function loadAdminData() {
+        const settings = loadData(STORAGE_KEYS.settings, {});
+        document.getElementById('adminRestName').textContent = settings.name || 'Shadow';
+        document.getElementById('setRestName').value = settings.name || 'Shadow';
+        document.getElementById('setSlogan').value = settings.slogan || '';
+        document.getElementById('setPhone').value = settings.phone || '';
+        document.getElementById('setAddress').value = settings.address || '';
+        document.getElementById('setMinOrder').value = settings.minOrder || 0;
+        document.getElementById('setDeliveryPrice').value = settings.deliveryPrice || 0;
+
+        const manual = localStorage.getItem(STORAGE_KEYS.manualSeason) || 'auto';
+        document.getElementById('manualSeason').value = manual;
+
+        const cur = getCurrentSeason();
+        const banner = document.getElementById('currentSeasonBanner');
+        banner.style.background = SEASONS[cur].gradient;
+        banner.innerHTML = `${SEASONS[cur].icon} Сейчас сезон: <strong>${SEASONS[cur].name}</strong> — клиентам показываются актуальные блюда`;
+
+        updateDashboard();
+        renderDishesTable();
+        updateNewOrdersBadge();
+        renderPromosTable();
+        renderSeasonsPage();
+    }
+
+    function showAdminPage(page, el) {
+        document.querySelectorAll('#adminApp .page').forEach(p => p.classList.remove('active'));
+        document.getElementById('page-' + page).classList.add('active');
+        document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+        if (el) el.classList.add('active');
+        if (page === 'orders') renderOrders();
+        if (page === 'menu') renderDishesTable();
+        if (page === 'dashboard') updateDashboard();
+        if (page === 'analytics') renderAnalytics();
+        if (page === 'promos') renderPromosTable();
+        if (page === 'seasons') renderSeasonsPage();
+    }
+
+    function updateDashboard() {
+        const orders = loadData(STORAGE_KEYS.orders);
+        const dishes = loadData(STORAGE_KEYS.dishes);
+        const activeOrders = orders.filter(o => o.status !== 'cancelled');
+        const revenue = activeOrders.reduce((s, o) => s + o.total, 0);
+        let profit = 0;
+        activeOrders.forEach(o => {
+            o.items.forEach(i => {
+                const dish = dishes.find(d => d.id === i.id);
+                if (dish) profit += (i.price - (dish.cost || 0)) * i.qty;
+            });
+        });
+        const avg = activeOrders.length ? Math.round(revenue / activeOrders.length) : 0;
+
+        document.getElementById('stat-orders').textContent = orders.length;
+        document.getElementById('stat-new').textContent = orders.filter(o => o.status === 'new').length;
+        document.getElementById('stat-revenue').textContent = revenue.toLocaleString('ru-RU') + ' ₽';
+        document.getElementById('stat-profit').textContent = profit.toLocaleString('ru-RU') + ' ₽';
+        document.getElementById('stat-dishes').textContent = dishes.length;
+        document.getElementById('stat-avg').textContent = avg.toLocaleString('ru-RU') + ' ₽';
+
+        const recent = orders.slice(-5).reverse();
+        document.getElementById('dashboardOrders').innerHTML = recent.length ? recent.map(o => `
+            <div class="order-card status-${o.status}" style="margin-bottom:10px">
+                <div class="order-header">
+                    <span class="order-id">#${o.id}</span>
+                    <span class="status-badge status-${o.status}">${statusText(o.status)}</span>
+                </div>
+                <div><strong>${o.customerName}</strong> • ${o.customerPhone}</div>
+                <div class="order-total">${o.total} ₽</div>
+            </div>
+        `).join('') : '<p style="color:var(--text-light); text-align:center; padding:20px">Заказов пока нет</p>';
+    }
+
+    function updateNewOrdersBadge() {
+        const count = loadData(STORAGE_KEYS.orders).filter(o => o.status === 'new').length;
+        const badge = document.getElementById('newOrdersBadge');
+        badge.textContent = count;
+        badge.style.display = count > 0 ? 'inline-block' : 'none';
+    }
+
+    function statusText(s) {
+        return { new: 'Новый', cooking: 'Готовится', ready: 'Готов', done: 'Выдан', cancelled: 'Отменён' }[s] || s;
+    }
+
+    let currentOrderFilter = 'all';
+    function filterOrders(filter) { currentOrderFilter = filter; renderOrders(); }
+
+    function renderOrders() {
+        const orders = loadData(STORAGE_KEYS.orders);
+        let filtered = currentOrderFilter === 'all' ? orders : orders.filter(o => o.status === currentOrderFilter);
+        filtered = filtered.slice().reverse();
+        if (filtered.length === 0) {
+            document.getElementById('ordersList').innerHTML = '<p style="color:var(--text-light); text-align:center; padding:40px; grid-column:1/-1">Заказов нет</p>';
+            return;
+        }
+        document.getElementById('ordersList').innerHTML = filtered.map(o => `
+            <div class="order-card status-${o.status}">
+                <div class="order-header">
+                    <span class="order-id">#${o.id}</span>
+                    <span class="status-badge status-${o.status}">${statusText(o.status)}</span>
+                </div>
+                <div style="margin:5px 0; font-size:0.9em; color:var(--text-light)">${new Date(o.createdAt).toLocaleString('ru-RU')}</div>
+                <div><strong>👤 ${o.customerName}</strong></div>
+                <div>📞 ${o.customerPhone}</div>
+                <div>📍 ${o.type === 'delivery' ? 'Доставка: ' + (o.address || '—') : 'Самовывоз'}</div>
+                ${o.comment ? `<div style="margin-top:5px; font-style:italic; color:var(--text-light)">💬 ${o.comment}</div>` : ''}
+                <div class="order-items">
+                    ${o.items.map(i => `<div>${i.qty}× ${i.name} ${i.weight ? '(' + i.weight + ')' : ''} — ${i.price * i.qty} ₽</div>`).join('')}
+                </div>
+                <div class="order-total">${o.total} ₽</div>
+                <div class="order-actions">
+                    ${o.status === 'new' ? `<button class="btn btn-warning" onclick="changeOrderStatus(${o.id},'cooking')">🔥 Готовить</button>` : ''}
+                    ${o.status === 'cooking' ? `<button class="btn btn-success" onclick="changeOrderStatus(${o.id},'ready')">✅ Готов</button>` : ''}
+                    ${o.status === 'ready' ? `<button class="btn btn-primary" onclick="changeOrderStatus(${o.id},'done')">📤 Выдан</button>` : ''}
+                    ${o.status !== 'done' && o.status !== 'cancelled' ? `<button class="btn btn-danger" onclick="changeOrderStatus(${o.id},'cancelled')">✕ Отменить</button>` : ''}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function changeOrderStatus(id, status) {
+        const orders = loadData(STORAGE_KEYS.orders);
+        const order = orders.find(o => o.id === id);
+        if (order) {
+            order.status = status;
+            if (status === 'done') {
+                const dishes = loadData(STORAGE_KEYS.dishes);
+                order.items.forEach(i => {
+                    const d = dishes.find(x => x.id === i.id);
+                    if (d) d.sold = (d.sold || 0) + i.qty;
+                });
+                saveData(STORAGE_KEYS.dishes, dishes);
+            }
+            saveData(STORAGE_KEYS.orders, orders);
+            renderOrders();
+            updateDashboard();
+            updateNewOrdersBadge();
+            showNotification('Статус изменён');
+        }
+    }
+
+    let editingDishId = null;
+    let selectedTags = [];
+    let currentDishFilter = 'all';
+
+    function filterDishesBySeason(season) {
+        currentDishFilter = season;
+        renderDishesTable();
+    }
+
+    function renderDishesTable() {
+        let dishes = loadData(STORAGE_KEYS.dishes);
+        if (currentDishFilter !== 'all') {
+            dishes = dishes.filter(d => d.season === currentDishFilter);
+        }
+        const tbody = document.getElementById('dishesTableBody');
+        if (dishes.length === 0) {
+            tbody.innerHTML = '<tr class="empty-row"><td colspan="9" style="text-align:center; padding:30px; color:var(--text-light)">Нет блюд</td></tr>';
+            return;
+        }
+        tbody.innerHTML = dishes.map(d => {
+            const tags = (d.tags || []).map(t => {
+                const names = { new: '🆕 Новинка', hit: '🔥 Хит', sale: '💥 Акция' };
+                return `<span class="badge-tag tag-${t}">${names[t]}</span>`;
+            }).join('');
+            return `
+            <tr>
+                <td>${renderDishImage(d, 'thumb')}</td>
+                <td><strong>${d.name}</strong><div style="font-size:0.8em; color:var(--text-light)">${d.desc || ''}</div></td>
+                <td>${d.section}</td>
+                <td>${seasonBadge(d.season || 'all')}</td>
+                <td>${tags || '—'}</td>
+                <td style="color:var(--text-light); font-style:italic">${d.weight || '—'}</td>
+                <td><strong style="color:var(--primary)">${d.price} ₽</strong>${d.oldPrice ? `<div style="text-decoration:line-through; color:#999; font-size:0.8em">${d.oldPrice} ₽</div>` : ''}</td>
+                <td style="color:#ff9800">⭐ ${d.rating ? d.rating.toFixed(1) : '—'}</td>
+                <td>
+                    <button class="btn btn-warning" aria-label="Редактировать ${d.name}" onclick="editDish(${d.id})">✏️ <span class="dish-action-label">Редактировать</span></button>
+                    <button class="btn btn-danger" aria-label="Удалить ${d.name}" onclick="deleteDish(${d.id})">🗑️ <span class="dish-action-label">Удалить</span></button>
+                </td>
+            </tr>
+            `;
+        }).join('');
+    }
+
+    function previewImage() {
+        const url = document.getElementById('dishImage').value.trim();
+        const preview = document.getElementById('imagePreview');
+        if (url) {
+            preview.src = url;
+            preview.classList.add('show');
+            preview.onerror = () => preview.classList.remove('show');
+        } else {
+            preview.classList.remove('show');
+        }
+    }
+
+    function openDishModal(dish = null) {
+        editingDishId = dish ? dish.id : null;
+        selectedTags = dish ? [...(dish.tags || [])] : [];
+        document.getElementById('dishModalTitle').textContent = dish ? 'Редактировать блюдо' : 'Добавить блюдо';
+        document.getElementById('dishName').value = dish ? dish.name : '';
+        document.getElementById('dishSection').value = dish ? dish.section : '';
+        document.getElementById('dishDesc').value = dish ? dish.desc : '';
+        document.getElementById('dishIngredients').value = dish ? dish.ingredients : '';
+        document.getElementById('dishWeight').value = dish ? dish.weight : '';
+        document.getElementById('dishCost').value = dish ? dish.cost || '' : '';
+        document.getElementById('dishPrice').value = dish ? dish.price : '';
+        document.getElementById('dishOldPrice').value = dish ? dish.oldPrice || '' : '';
+        document.getElementById('dishEmoji').value = dish ? dish.emoji : '';
+        document.getElementById('dishImage').value = dish ? dish.image || '' : '';
+        document.getElementById('dishSeason').value = dish ? (dish.season || 'all') : 'all';
+        previewImage();
+        document.querySelectorAll('.tag-checkbox').forEach(el => {
+            el.classList.toggle('active', selectedTags.includes(el.dataset.tag));
+        });
+        document.getElementById('dishModal').classList.add('active');
+    }
+
+    function toggleTag(el) {
+        const tag = el.dataset.tag;
+        if (selectedTags.includes(tag)) selectedTags = selectedTags.filter(t => t !== tag);
+        else selectedTags.push(tag);
+        el.classList.toggle('active');
+    }
+
+    function editDish(id) {
+        const dish = loadData(STORAGE_KEYS.dishes).find(d => d.id === id);
+        if (dish) openDishModal(dish);
+    }
+
+    function saveDish() {
+        const name = document.getElementById('dishName').value.trim();
+        const section = document.getElementById('dishSection').value.trim();
+        const desc = document.getElementById('dishDesc').value.trim();
+        const ingredients = document.getElementById('dishIngredients').value.trim();
+        const weight = document.getElementById('dishWeight').value.trim();
+        const cost = parseFloat(document.getElementById('dishCost').value) || 0;
+        const price = parseFloat(document.getElementById('dishPrice').value);
+        const oldPrice = parseFloat(document.getElementById('dishOldPrice').value) || 0;
+        const emoji = document.getElementById('dishEmoji').value.trim() || '🍽️';
+        const image = document.getElementById('dishImage').value.trim();
+        const season = document.getElementById('dishSeason').value;
+
+        if (!name || !section || !price) {
+            showNotification('Заполните обязательные поля', true);
+            return;
+        }
+
+        const dishes = loadData(STORAGE_KEYS.dishes);
+        if (editingDishId) {
+            const dish = dishes.find(d => d.id === editingDishId);
+            Object.assign(dish, { name, section, desc, ingredients, weight, cost, price, oldPrice, emoji, image, season, tags: [...selectedTags] });
+        } else {
+            const newId = dishes.length ? Math.max(...dishes.map(d => d.id)) + 1 : 1;
+            dishes.push({ id: newId, name, section, desc, ingredients, weight, cost, price, oldPrice, emoji, image, season, tags: [...selectedTags], rating: 0, ratingCount: 0, sold: 0 });
+        }
+        saveData(STORAGE_KEYS.dishes, dishes);
+        renderDishesTable();
+        closeModal('dishModal');
+        showNotification('Блюдо сохранено');
+    }
+
+    function deleteDish(id) {
+        if (!confirm('Удалить блюдо?')) return;
+        saveData(STORAGE_KEYS.dishes, loadData(STORAGE_KEYS.dishes).filter(d => d.id !== id));
+        renderDishesTable();
+        showNotification('Блюдо удалено');
+    }
+
+    function renderSeasonsPage() {
+        const dishes = loadData(STORAGE_KEYS.dishes);
+        const cur = getCurrentSeason();
+        document.getElementById('currentSeasonLabel').innerHTML = `${SEASONS[cur].icon} ${SEASONS[cur].name}`;
+        const stats = {};
+        ['winter', 'spring', 'summer', 'autumn', 'all'].forEach(s => stats[s] = { count: 0, sold: 0 });
+        dishes.forEach(d => {
+            const s = d.season || 'all';
+            if (stats[s]) { stats[s].count++; stats[s].sold += d.sold || 0; }
+        });
+        document.getElementById('seasonStats').innerHTML = ['winter', 'spring', 'summer', 'autumn'].map(s => `
+            <div class="season-stat-card ${s}">
+                <div style="font-size:2em">${SEASONS[s].icon}</div>
+                <div class="value">${stats[s].count}</div>
+                <div class="label">${SEASONS[s].name} — блюд</div>
+                <div style="font-size:0.85em; margin-top:5px">Продано: ${stats[s].sold}</div>
+            </div>
+        `).join('');
+    }
+
+    function renderAnalytics() {
+        const dishes = loadData(STORAGE_KEYS.dishes);
+        const orders = loadData(STORAGE_KEYS.orders).filter(o => o.status !== 'cancelled');
+        const sorted = [...dishes].sort((a, b) => (b.sold || 0) - (a.sold || 0));
+        document.getElementById('an-top-dish').textContent = sorted[0] ? sorted[0].name : '—';
+        const sectionSales = {};
+        orders.forEach(o => o.items.forEach(i => {
+            const d = dishes.find(x => x.id === i.id);
+            if (d) sectionSales[d.section] = (sectionSales[d.section] || 0) + i.qty;
+        }));
+        const topSection = Object.entries(sectionSales).sort((a, b) => b[1] - a[1])[0];
+        document.getElementById('an-top-section').textContent = topSection ? topSection[0] : '—';
+        const profitable = [...dishes].map(d => ({ ...d, profit: (d.price - (d.cost || 0)) * (d.sold || 0) })).sort((a, b) => b.profit - a.profit)[0];
+        document.getElementById('an-profitable').textContent = profitable ? profitable.name : '—';
+        const rated = dishes.filter(d => d.ratingCount > 0).sort((a, b) => b.rating - a.rating)[0];
+        document.getElementById('an-rating').textContent = rated ? rated.name + ' ⭐' + rated.rating.toFixed(1) : '—';
+        const seasonStats = {};
+        ['winter', 'spring', 'summer', 'autumn', 'all'].forEach(s => seasonStats[s] = { count: 0, sold: 0, revenue: 0 });
+        dishes.forEach(d => { const s = d.season || 'all'; if (seasonStats[s]) { seasonStats[s].count++; seasonStats[s].sold += d.sold || 0; } });
+        orders.forEach(o => o.items.forEach(i => {
+            const d = dishes.find(x => x.id === i.id);
+            if (d) { const s = d.season || 'all'; if (seasonStats[s]) seasonStats[s].revenue += i.price * i.qty; }
+        }));
+        document.getElementById('seasonAnalytics').innerHTML = ['winter', 'spring', 'summer', 'autumn', 'all'].map(s => {
+            const data = seasonStats[s];
+            const label = s === 'all' ? '🍽️ Всесезонные' : SEASONS[s].icon + ' ' + SEASONS[s].name;
+            return `<div style="background:var(--card); padding:15px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px">
+                <div><strong style="font-size:1.1em">${label}</strong></div>
+                <div style="color:var(--text-light)">${data.count} блюд</div>
+                <div style="color:var(--primary); font-weight:bold">Продано: ${data.sold}</div>
+                <div style="color:#4caf50; font-weight:bold">Выручка: ${data.revenue.toLocaleString('ru-RU')} ₽</div>
+            </div>`;
+        }).join('');
+    }
+
+    function renderPromosTable() {
+        const promos = loadData(STORAGE_KEYS.promos);
+        const tbody = document.getElementById('promosTableBody');
+        if (promos.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:30px; color:var(--text-light)">Промокодов нет</td></tr>';
+            return;
+        }
+        tbody.innerHTML = promos.map(p => `
+            <tr>
+                <td><strong style="font-family:monospace">${p.code}</strong></td>
+                <td>${p.type === 'percent' ? 'Процент' : 'Фикс. сумма'}</td>
+                <td><strong>${p.value}${p.type === 'percent' ? '%' : ' ₽'}</strong></td>
+                <td>${p.used}${p.limit > 0 ? ' / ' + p.limit : ''}</td>
+                <td>${p.active ? '<span style="color:#4caf50">✓ Активен</span>' : '<span style="color:#999">Отключён</span>'}</td>
+                <td>
+                    <button class="btn btn-warning" onclick="togglePromo('${p.code}')">${p.active ? '⏸️' : '▶️'}</button>
+                    <button class="btn btn-danger" onclick="deletePromo('${p.code}')">🗑️</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function openPromoModal() {
+        document.getElementById('promoCodeInput').value = '';
+        document.getElementById('promoValue').value = '';
+        document.getElementById('promoLimit').value = 0;
+        document.getElementById('promoModal').classList.add('active');
+    }
+
+    function savePromo() {
+        const code = document.getElementById('promoCodeInput').value.trim().toUpperCase();
+        const type = document.getElementById('promoType').value;
+        const value = parseFloat(document.getElementById('promoValue').value);
+        const limit = parseInt(document.getElementById('promoLimit').value) || 0;
+        if (!code || !value) { showNotification('Заполните поля', true); return; }
+        const promos = loadData(STORAGE_KEYS.promos);
+        if (promos.find(p => p.code === code)) { showNotification('Такой код уже есть', true); return; }
+        promos.push({ code, type, value, limit, used: 0, active: true });
+        saveData(STORAGE_KEYS.promos, promos);
+        renderPromosTable();
+        closeModal('promoModal');
+        showNotification('Промокод создан');
+    }
+
+    function togglePromo(code) {
+        const promos = loadData(STORAGE_KEYS.promos);
+        const p = promos.find(x => x.code === code);
+        if (p) { p.active = !p.active; saveData(STORAGE_KEYS.promos, promos); renderPromosTable(); }
+    }
+
+    function deletePromo(code) {
+        if (!confirm('Удалить промокод?')) return;
+        saveData(STORAGE_KEYS.promos, loadData(STORAGE_KEYS.promos).filter(p => p.code !== code));
+        renderPromosTable();
+    }
+
+    function saveSettings() {
+        const settings = {
+            name: document.getElementById('setRestName').value.trim() || 'Shadow',
+            slogan: document.getElementById('setSlogan').value.trim(),
+            phone: document.getElementById('setPhone').value.trim(),
+            address: document.getElementById('setAddress').value.trim(),
+            minOrder: parseFloat(document.getElementById('setMinOrder').value) || 0,
+            deliveryPrice: parseFloat(document.getElementById('setDeliveryPrice').value) || 0
+        };
+        saveData(STORAGE_KEYS.settings, settings);
+        document.getElementById('adminRestName').textContent = settings.name;
+        showNotification('Настройки сохранены');
+    }
+
+    function resetAllData() {
+        if (!confirm('Удалить ВСЕ данные?')) return;
+        Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
+        initDefaults();
+        loadAdminData();
+        showNotification('Все данные сброшены');
+    }
+
+    // ===== КЛИЕНТ =====
+    let currentCategory = 'all';
+    let currentSeason = 'current';
+
+    function loadClientData() {
+        const settings = loadData(STORAGE_KEYS.settings, {});
+        document.getElementById('clientRestName').textContent = settings.name || 'Shadow';
+        document.getElementById('heroSlogan').textContent = settings.slogan || 'Добро пожаловать!';
+        document.getElementById('heroAddress').textContent = settings.address ? '📍 ' + settings.address : '';
+        const cur = getCurrentSeason();
+        document.getElementById('heroSeason').innerHTML = `${SEASONS[cur].icon} Сезон: <strong>${SEASONS[cur].name}</strong> — попробуйте наши сезонные блюда!`;
+        renderSeasonsBar();
+        renderCategories();
+        renderClientMenu();
+        updateCartUI();
+    }
+
+    function showClientPage(page) {
+        document.querySelectorAll('#clientApp .page').forEach(p => p.classList.remove('active'));
+        document.getElementById('client-page-' + page).classList.add('active');
+        if (page === 'orders') renderMyOrders();
+        if (page === 'favorites') renderFavorites();
+    }
+
+    function renderSeasonsBar() {
+        const cur = getCurrentSeason();
+        const bar = document.getElementById('seasonsBar');
+        bar.innerHTML = `
+            <button class="season-btn ${currentSeason==='current'?'active '+cur+' current':''}" onclick="setSeason('current')">${SEASONS[cur].icon} ${SEASONS[cur].name} (сейчас)</button>
+            <button class="season-btn ${currentSeason==='all'?'active all':''}" onclick="setSeason('all')">🍽️ Все сезоны</button>
+            <button class="season-btn ${currentSeason==='winter'?'active winter':''}" onclick="setSeason('winter')">❄️ Зима</button>
+            <button class="season-btn ${currentSeason==='spring'?'active spring':''}" onclick="setSeason('spring')">🌸 Весна</button>
+            <button class="season-btn ${currentSeason==='summer'?'active summer':''}" onclick="setSeason('summer')">☀️ Лето</button>
+            <button class="season-btn ${currentSeason==='autumn'?'active autumn':''}" onclick="setSeason('autumn')">🍂 Осень</button>
+        `;
+    }
+
+    function setSeason(s) { currentSeason = s; renderSeasonsBar(); renderClientMenu(); }
+
+    function renderCategories() {
+        const dishes = loadData(STORAGE_KEYS.dishes);
+        const sections = [...new Set(dishes.map(d => d.section))];
+        const bar = document.getElementById('categoriesBar');
+        bar.innerHTML = `<button class="category-btn ${currentCategory==='all'?'active':''}" onclick="setCategory('all')">🍽️ Все</button>` +
+            `<button class="category-btn ${currentCategory==='favorites'?'active':''}" onclick="setCategory('favorites')">❤️ Избранное</button>` +
+            `<button class="category-btn ${currentCategory==='hit'?'active':''}" onclick="setCategory('hit')">🔥 Хиты</button>` +
+            `<button class="category-btn ${currentCategory==='sale'?'active':''}" onclick="setCategory('sale')">💥 Акции</button>` +
+            sections.map(s => `<button class="category-btn ${currentCategory===s?'active':''}" onclick="setCategory('${s}')">${s}</button>`).join('');
+    }
+
+    function setCategory(cat) { currentCategory = cat; renderCategories(); renderClientMenu(); }
+
+    function renderClientMenu() {
+        const dishes = loadData(STORAGE_KEYS.dishes);
+        const favorites = loadData(STORAGE_KEYS.favorites);
+        const search = document.getElementById('searchInput').value.toLowerCase();
+        let filtered = dishes;
+        if (currentSeason === 'current') {
+            const cur = getCurrentSeason();
+            filtered = filtered.filter(d => d.season === cur || d.season === 'all');
+        } else if (currentSeason !== 'all') {
+            filtered = filtered.filter(d => d.season === currentSeason || d.season === 'all');
+        }
+        if (currentCategory === 'favorites') filtered = filtered.filter(d => favorites.includes(d.id));
+        else if (['hit', 'sale', 'new'].includes(currentCategory)) filtered = filtered.filter(d => (d.tags || []).includes(currentCategory));
+        else if (currentCategory !== 'all') filtered = filtered.filter(d => d.section === currentCategory);
+        if (search) filtered = filtered.filter(d =>
+            d.name.toLowerCase().includes(search) ||
+            (d.desc || '').toLowerCase().includes(search) ||
+            (d.ingredients || '').toLowerCase().includes(search)
+        );
+        const grid = document.getElementById('clientMenuGrid');
+        if (filtered.length === 0) {
+            grid.innerHTML = '<p style="color:var(--text-light); text-align:center; padding:40px; grid-column:1/-1">Ничего не найдено</p>';
+            return;
+        }
+        grid.innerHTML = filtered.map(d => renderDishCard(d, favorites)).join('');
+    }
+
+    function renderDishCard(d, favorites) {
+        const isFav = favorites.includes(d.id);
+        const tags = (d.tags || []).map(t => {
+            const names = { new: '🆕 Новинка', hit: '🔥 Хит', sale: '💥 Акция' };
+            return `<span class="badge-tag tag-${t}">${names[t]}</span>`;
+        }).join('');
+        const stars = renderStars(d.rating || 0, d.ratingCount || 0);
+        return `
+        <div class="menu-card">
+            <div class="menu-card-img">
+                ${renderDishImage(d, 'card')}
+                <div class="menu-card-badges">${tags}</div>
+                <div class="menu-card-season">${seasonBadge(d.season || 'all')}</div>
+                <button class="fav-btn ${isFav ? 'active' : ''}" onclick="toggleFavorite(${d.id})">${isFav ? '❤️' : '🤍'}</button>
+            </div>
+            <div class="menu-card-body">
+                <h3>${d.name}</h3>
+                <div class="desc">${d.desc}</div>
+                ${d.ingredients ? `<div class="ingredients">📝 ${d.ingredients}</div>` : ''}
+                <div class="meta">⚖️ ${d.weight || '—'}</div>
+                <div class="menu-card-rating">${stars}</div>
+                <div class="menu-card-footer">
+                    <div class="menu-card-price">
+                        ${d.oldPrice ? `<span class="old-price">${d.oldPrice} ₽</span>` : ''}
+                        ${d.price} ₽
+                    </div>
+                    <button class="btn btn-primary" onclick="addToCart(${d.id})">+ В корзину</button>
+                </div>
+            </div>
+        </div>
+        `;
+    }
+
+    function renderStars(rating, count) {
+        let html = '';
+        for (let i = 1; i <= 5; i++) html += i <= Math.round(rating) ? '★' : '☆';
+        return html + ` <span style="color:var(--text-light); font-size:0.8em">(${count})</span>`;
+    }
+
+    function toggleFavorite(id) {
+        const favorites = loadData(STORAGE_KEYS.favorites);
+        if (favorites.includes(id)) {
+            saveData(STORAGE_KEYS.favorites, favorites.filter(x => x !== id));
+            showNotification('Удалено из избранного');
+        } else {
+            favorites.push(id);
+            saveData(STORAGE_KEYS.favorites, favorites);
+            showNotification('Добавлено в избранное ❤️');
+        }
+        renderClientMenu();
+        if (document.getElementById('client-page-favorites').classList.contains('active')) renderFavorites();
+    }
+
+    function renderFavorites() {
+        const dishes = loadData(STORAGE_KEYS.dishes);
+        const favorites = loadData(STORAGE_KEYS.favorites);
+        const favDishes = dishes.filter(d => favorites.includes(d.id));
+        const grid = document.getElementById('favoritesGrid');
+        if (favDishes.length === 0) {
+            grid.innerHTML = '<p style="color:var(--text-light); text-align:center; padding:40px; grid-column:1/-1">Нет избранных блюд</p>';
+            return;
+        }
+        grid.innerHTML = favDishes.map(d => renderDishCard(d, favorites)).join('');
+    }
+
+    function addToCart(dishId) {
+        const dish = loadData(STORAGE_KEYS.dishes).find(d => d.id === dishId);
+        if (!dish) return;
+        const cart = loadData(STORAGE_KEYS.cart);
+        const existing = cart.find(i => i.id === dishId);
+        if (existing) existing.qty++;
+        else cart.push({ id: dish.id, name: dish.name, price: dish.price, weight: dish.weight, qty: 1 });
+        saveData(STORAGE_KEYS.cart, cart);
+        updateCartUI();
+        showNotification(dish.name + ' добавлен');
+    }
+
+    function changeQty(dishId, delta) {
+        const cart = loadData(STORAGE_KEYS.cart);
+        const item = cart.find(i => i.id === dishId);
+        if (!item) return;
+        item.qty += delta;
+        if (item.qty <= 0) saveData(STORAGE_KEYS.cart, cart.filter(i => i.id !== dishId));
+        else saveData(STORAGE_KEYS.cart, cart);
+        updateCartUI();
+    }
+
+    function updateCartUI() {
+        const cart = loadData(STORAGE_KEYS.cart);
+        const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+        const appliedPromo = loadData(STORAGE_KEYS.appliedPromo, null);
+        let discount = 0;
+        let promoInfo = '';
+        if (appliedPromo) {
+            if (appliedPromo.type === 'percent') discount = Math.round(subtotal * appliedPromo.value / 100);
+            else discount = Math.min(appliedPromo.value, subtotal);
+            promoInfo = `<div class="promo-applied"><span>🎟️ ${appliedPromo.code}: -${appliedPromo.value}${appliedPromo.type === 'percent' ? '%' : ' ₽'}</span><button class="btn btn-danger" onclick="removePromo()" style="padding:4px 10px">✕</button></div>`;
+        }
+        document.getElementById('promoInfo').innerHTML = promoInfo;
+        document.getElementById('cartCount').textContent = cart.reduce((s, i) => s + i.qty, 0);
+        document.getElementById('cartTotal').textContent = Math.max(0, subtotal - discount) + ' ₽';
+        const itemsEl = document.getElementById('cartItems');
+        if (cart.length === 0) {
+            itemsEl.innerHTML = '<div class="empty-cart"><div class="icon">🛒</div><p>Корзина пуста</p></div>';
+        } else {
+            itemsEl.innerHTML = cart.map(i => `
+                <div class="cart-item">
+                    <div class="cart-item-info">
+                        <div class="cart-item-name">${i.name}</div>
+                        <div class="cart-item-price">${i.price} ₽ × ${i.qty} = ${i.price * i.qty} ₽${i.weight ? ' • ' + i.weight : ''}</div>
+                    </div>
+                    <div class="qty-controls">
+                        <button class="qty-btn" onclick="changeQty(${i.id},-1)">−</button>
+                        <span>${i.qty}</span>
+                        <button class="qty-btn" onclick="changeQty(${i.id},1)">+</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+    }
+
+    function toggleCart() { document.getElementById('cartPanel').classList.toggle('open'); }
+
+    function applyPromo() {
+        const code = document.getElementById('promoCode').value.trim().toUpperCase();
+        if (!code) return;
+        const promos = loadData(STORAGE_KEYS.promos);
+        const promo = promos.find(p => p.code === code && p.active);
+        if (!promo) { showNotification('Промокод не найден', true); return; }
+        if (promo.limit > 0 && promo.used >= promo.limit) { showNotification('Промокод исчерпан', true); return; }
+        saveData(STORAGE_KEYS.appliedPromo, promo);
+        document.getElementById('promoCode').value = '';
+        updateCartUI();
+        showNotification('Промокод применён!');
+    }
+
+    function removePromo() {
+        localStorage.removeItem(STORAGE_KEYS.appliedPromo);
+        updateCartUI();
+    }
+
+    function openCheckout() {
+        const cart = loadData(STORAGE_KEYS.cart);
+        if (cart.length === 0) { showNotification('Корзина пуста', true); return; }
+        const settings = loadData(STORAGE_KEYS.settings);
+        const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+        const appliedPromo = loadData(STORAGE_KEYS.appliedPromo, null);
+        let discount = 0;
+        if (appliedPromo) {
+            if (appliedPromo.type === 'percent') discount = Math.round(subtotal * appliedPromo.value / 100);
+            else discount = Math.min(appliedPromo.value, subtotal);
+        }
+        const afterDiscount = subtotal - discount;
+        if (settings.minOrder && afterDiscount < settings.minOrder) {
+            showNotification('Мин. сумма: ' + settings.minOrder + ' ₽', true);
+            return;
+        }
+        document.getElementById('coSubtotal').textContent = subtotal + ' ₽';
+        if (discount > 0) {
+            document.getElementById('coDiscountRow').style.display = 'block';
+            document.getElementById('coDiscount').textContent = '-' + discount + ' ₽';
+        } else document.getElementById('coDiscountRow').style.display = 'none';
+        const type = document.getElementById('coType').value;
+        const deliveryPrice = type === 'delivery' ? (settings.deliveryPrice || 0) : 0;
+        document.getElementById('coDeliveryRow').style.display = type === 'delivery' ? 'block' : 'none';
+        document.getElementById('coDelivery').textContent = deliveryPrice + ' ₽';
+        document.getElementById('coTotal').textContent = (afterDiscount + deliveryPrice) + ' ₽';
+        document.getElementById('checkoutModal').classList.add('active');
+    }
+
+    function toggleDelivery() {
+        document.getElementById('coAddressGroup').style.display = document.getElementById('coType').value === 'delivery' ? 'block' : 'none';
+        openCheckout();
+    }
+
+    function placeOrder() {
+        const name = document.getElementById('coName').value.trim();
+        const phone = document.getElementById('coPhone').value.trim();
+        const type = document.getElementById('coType').value;
+        const address = document.getElementById('coAddress').value.trim();
+        const comment = document.getElementById('coComment').value.trim();
+        if (!name || !phone) { showNotification('Укажите имя и телефон', true); return; }
+        if (type === 'delivery' && !address) { showNotification('Укажите адрес', true); return; }
+        const cart = loadData(STORAGE_KEYS.cart);
+        const settings = loadData(STORAGE_KEYS.settings);
+        const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+        const appliedPromo = loadData(STORAGE_KEYS.appliedPromo, null);
+        let discount = 0;
+        if (appliedPromo) {
+            if (appliedPromo.type === 'percent') discount = Math.round(subtotal * appliedPromo.value / 100);
+            else discount = Math.min(appliedPromo.value, subtotal);
+        }
+        const deliveryPrice = type === 'delivery' ? (settings.deliveryPrice || 0) : 0;
+        const total = subtotal - discount + deliveryPrice;
+        const orders = loadData(STORAGE_KEYS.orders);
+        orders.push({
+            id: Date.now(), clientId: loadData(STORAGE_KEYS.clientId, ''),
+            customerName: name, customerPhone: phone, type, address, comment,
+            items: cart, total, status: 'new', createdAt: Date.now()
+        });
+        saveData(STORAGE_KEYS.orders, orders);
+        if (appliedPromo) {
+            const promos = loadData(STORAGE_KEYS.promos);
+            const p = promos.find(x => x.code === appliedPromo.code);
+            if (p) { p.used++; saveData(STORAGE_KEYS.promos, promos); }
+            localStorage.removeItem(STORAGE_KEYS.appliedPromo);
+        }
+        saveData(STORAGE_KEYS.cart, []);
+        ['coName','coPhone','coAddress','coComment'].forEach(id => document.getElementById(id).value = '');
+        closeModal('checkoutModal');
+        document.getElementById('cartPanel').classList.remove('open');
+        updateCartUI();
+        showNotification('Демо-заказ сохранён на этом устройстве');
+    }
+
+    let currentPickupOrderId = null, currentPickupRating = 0;
+
+    function confirmPickup(orderId) {
+        currentPickupOrderId = orderId;
+        currentPickupRating = 0;
+        document.querySelectorAll('#pickupStars span').forEach(s => s.style.color = '#ddd');
+        document.getElementById('pickupModal').classList.add('active');
+    }
+
+    document.querySelectorAll('#pickupStars span').forEach(s => {
+        s.onclick = () => {
+            currentPickupRating = parseInt(s.dataset.v);
+            document.querySelectorAll('#pickupStars span').forEach((sp, i) => {
+                sp.style.color = i < currentPickupRating ? '#ff9800' : '#ddd';
+            });
+        };
+    });
+
+    function closePickupModal() {
+        const orders = loadData(STORAGE_KEYS.orders);
+        const order = orders.find(o => o.id === currentPickupOrderId);
+        if (order) {
+            order.status = 'done';
+            if (currentPickupRating > 0) {
+                const dishes = loadData(STORAGE_KEYS.dishes);
+                order.items.forEach(i => {
+                    const d = dishes.find(x => x.id === i.id);
+                    if (d) {
+                        const totalRating = (d.rating || 0) * (d.ratingCount || 0) + currentPickupRating;
+                        d.ratingCount = (d.ratingCount || 0) + 1;
+                        d.rating = totalRating / d.ratingCount;
+                    }
+                });
+                saveData(STORAGE_KEYS.dishes, dishes);
+            }
+            saveData(STORAGE_KEYS.orders, orders);
+            renderMyOrders();
+        }
+        closeModal('pickupModal');
+    }
+
+    function renderMyOrders() {
+        const orders = loadData(STORAGE_KEYS.orders);
+        const clientId = loadData(STORAGE_KEYS.clientId, '');
+        const myOrders = orders.filter(o => o.clientId === clientId).slice().reverse();
+        const el = document.getElementById('myOrdersList');
+        if (myOrders.length === 0) {
+            el.innerHTML = '<div class="my-orders" style="text-align:center; color:var(--text-light); padding:40px">Нет заказов</div>';
+            return;
+        }
+        el.innerHTML = myOrders.map(o => {
+            let actionBtn = '';
+            if (o.status === 'ready') actionBtn = `<button class="btn btn-success" onclick="confirmPickup(${o.id})">🎉 Я забрал заказ!</button>`;
+            else if (o.status === 'cooking') actionBtn = `<button class="btn btn-outline" disabled style="opacity:0.6; cursor:not-allowed">⏳ Готовится...</button>`;
+            return `
+            <div class="my-orders">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+                    <div>
+                        <strong style="font-size:1.1em">Заказ #${o.id}</strong>
+                        <div style="color:var(--text-light); font-size:0.85em">${new Date(o.createdAt).toLocaleString('ru-RU')}</div>
+                    </div>
+                    <span class="status-badge status-${o.status}">${statusText(o.status)}</span>
+                </div>
+                <div style="background:rgba(0,0,0,0.03); padding:10px; border-radius:8px; margin-bottom:10px">
+                    ${o.items.map(i => `<div>${i.qty}× ${i.name} ${i.weight ? '(' + i.weight + ')' : ''} — ${i.price * i.qty} ₽</div>`).join('')}
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center">
+                    <div style="color:var(--text-light); font-size:0.9em">📍 ${o.type === 'delivery' ? 'Доставка' : 'Самовывоз'}</div>
+                    <div style="font-size:1.3em; font-weight:bold; color:var(--primary)">${o.total} ₽</div>
+                </div>
+                ${actionBtn ? `<div style="margin-top:15px; text-align:center">${actionBtn}</div>` : ''}
+            </div>`;
+        }).join('');
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    function showNotification(text, isError = false) {
+        const n = document.getElementById('notification');
+        n.textContent = text;
+        n.classList.toggle('error', isError);
+        n.classList.add('show');
+        setTimeout(() => n.classList.remove('show'), 3000);
+    }
+
+    document.querySelectorAll('.modal-overlay').forEach(m => {
+        m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('active'); });
+    });
+
+    initDefaults();
+</script>
+
+</body>
+</html>
