@@ -302,8 +302,6 @@
     .role-card .icon { display:none; }
     .role-card h2 { margin:0 0 5px; color:#fff; font-size:16px; }
     .role-card p { color:inherit; opacity:.72; font-size:13px; }
-    .landing-note { max-width:670px; margin-top:26px; padding:13px 15px; color:rgba(255,255,255,.72); background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1); border-radius:10px; font-size:12px; line-height:1.6; }
-    .landing-note strong { color:#fff; }
     .topbar { background:var(--secondary); padding:15px max(22px,calc((100vw - 1200px)/2)); }
     .client-hero { position:relative; overflow:hidden; background:linear-gradient(120deg,#302722,#74402e 72%,#a35335); padding:clamp(32px,6vw,64px); border-radius:18px; text-align:left; box-shadow:0 12px 36px rgba(55,37,26,.12); }
     .client-hero::after { content:"🍔"; position:absolute; right:6%; top:50%; transform:translateY(-50%) rotate(-12deg); font-size:clamp(100px,18vw,210px); opacity:.16; }
@@ -382,7 +380,6 @@
     .role-card:not(.primary-choice) h2 { color:#fff; }
     .role-card:not(.primary-choice) p { color:#e2e8dd; opacity:1; }
     .role-card.primary-choice p { color:#fff; opacity:.83; }
-    .landing-note { border-color:rgba(224,187,112,.24); background:rgba(16,39,30,.36); }
     .topbar { position:sticky; background:linear-gradient(100deg,#123326,#1b4935); border-bottom:0; }
     .topbar::after {
         content:""; position:absolute; z-index:2; left:0; right:0; bottom:-5px; height:12px; pointer-events:none;
@@ -509,7 +506,6 @@
                 <p>Меню, заказы и настройки</p>
             </div>
         </div>
-        <div class="landing-note"><strong>Интерактивная демонстрация.</strong> Заказы и настройки сохраняются в браузере на этом устройстве. Для приёма реальных заказов потребуется подключить сервер и выбранный способ оплаты.</div>
     </div>
 </div>
 
@@ -1728,7 +1724,7 @@
         closeModal('checkoutModal');
         document.getElementById('cartPanel').classList.remove('open');
         updateCartUI();
-        showNotification('Демо-заказ сохранён на этом устройстве');
+        showNotification('Спасибо! Ваш заказ оформлен.');
     }
 
     let currentPickupOrderId = null, currentPickupRating = 0;
